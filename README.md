@@ -1,6 +1,6 @@
 # IronBee DevTools Skills
 
-Skills for [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools) — AI agent skills for browser automation, Node.js debugging, and backend service verification (HTTP/gRPC/GraphQL/WS + log capture + database).
+Skills for [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools) — AI agent skills for browser automation, Node.js debugging, backend service verification (HTTP/gRPC/GraphQL/WS + log capture + database), and Android emulator testing.
 
 ## Installation
 
@@ -25,6 +25,7 @@ npm install -g @ironbee-ai/devtools
 | [ironbee-browser-devtools-cli](skills/ironbee-browser-devtools-cli/SKILL.md) | Browser platform CLI (Playwright-based; navigation, content, interaction, a11y, o11y, debug, stub, sync, react, figma, scenario, execute) |
 | [ironbee-node-devtools-cli](skills/ironbee-node-devtools-cli/SKILL.md) | Node.js platform CLI (Inspector-protocol debugging: tracepoints, logpoints, exceptionpoints, watches) |
 | [ironbee-backend-devtools-cli](skills/ironbee-backend-devtools-cli/SKILL.md) | Backend platform CLI (HTTP/gRPC/GraphQL/WS request, log capture, Postgres/MySQL/SQLite verification) |
+| [ironbee-android-devtools-cli](skills/ironbee-android-devtools-cli/SKILL.md) | Android emulator CLI (adb-driven; device, content, a11y UI tree, interaction, logcat o11y, sync, figma) |
 
 **ironbee-browser-devtools-cli Domain References:**
 - [navigation](skills/ironbee-browser-devtools-cli/references/navigation.md) - Page navigation (go-to, go-back-or-forward, reload)
@@ -49,6 +50,15 @@ npm install -g @ironbee-ai/devtools
 - [db](skills/ironbee-backend-devtools-cli/references/db.md) - Postgres / MySQL / SQLite verification (query, snapshot/diff, watch-changes, transactions, seed, run-script)
 - [o11y](skills/ironbee-backend-devtools-cli/references/o11y.md) - Session-pinned W3C trace context
 
+**ironbee-android-devtools-cli References:**
+- [device](skills/ironbee-android-devtools-cli/references/device.md) - Emulator connection and lifecycle (connect, list-targets, launch-app, terminate-app, set-orientation)
+- [content](skills/ironbee-android-devtools-cli/references/content.md) - Screenshot and screen recording
+- [a11y](skills/ironbee-android-devtools-cli/references/a11y.md) - UI/accessibility tree (take-ui-snapshot, find-element)
+- [interaction](skills/ironbee-android-devtools-cli/references/interaction.md) - Tap, swipe, scroll, type, keys, deep links
+- [o11y](skills/ironbee-android-devtools-cli/references/o11y.md) - Logcat capture + app performance metrics
+- [sync](skills/ironbee-android-devtools-cli/references/sync.md) - Wait for emulator network idle
+- [figma](skills/ironbee-android-devtools-cli/references/figma.md) - Figma design comparison (screen vs node)
+
 ### Task-Specific Skills
 
 | Skill | Description |
@@ -62,6 +72,7 @@ npm install -g @ironbee-ai/devtools
 | [api-testing](skills/api-testing/SKILL.md) | Browser-side API mocking and request interception (see `backend-testing` for server-side API testing) |
 | [react-debugging](skills/react-debugging/SKILL.md) | React component inspection |
 | [observability](skills/observability/SKILL.md) | Distributed tracing and monitoring |
+| [mobile-testing](skills/mobile-testing/SKILL.md) | Android emulator app testing (connect, drive UI, read UI tree, capture logcat, verify) |
 
 ## Quick Start
 
@@ -83,6 +94,12 @@ ironbee-node-devtools-cli --port 2021 debug put-tracepoint --url-pattern "server
 PLATFORM=backend ironbee-backend-devtools-cli daemon start --port 2022
 ironbee-backend-devtools-cli --port 2022 --json request http --url "https://api.example.com/health"
 ironbee-backend-devtools-cli --port 2022 db connect --name main --type postgres --connection-string-env DATABASE_URL
+
+# Android emulator testing (use --port 2023 if other daemons are running)
+PLATFORM=android ironbee-android-devtools-cli daemon start --port 2023
+ironbee-android-devtools-cli --port 2023 --json device list-targets
+ironbee-android-devtools-cli --port 2023 device connect --serial emulator-5554
+ironbee-android-devtools-cli --port 2023 --json a11y take-ui-snapshot
 ```
 
 `ironbee-browser-devtools-cli` and `ironbee-devtools-cli` are aliases — same binary, browser platform.

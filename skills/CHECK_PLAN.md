@@ -144,25 +144,68 @@ Base request fields shared by `request_http`, `request_grpc`, `request_graphql`,
 
 ---
 
-## 4. Forbidden patterns (refs + skills must NOT use)
+## 4. Android tools: Tool → Allowed CLI flags
+
+Android (emulator) platform — binary `ironbee-android-devtools-cli`. Domains: `device`, `content`, `a11y`, `interaction`, `o11y`, `sync`, `figma`. The Android CLI does **not** register `scenario-{add,update,delete,list,search}` subcommands (only `run execute` is shared, and `scenario-run` is reachable from inside `run execute`).
+
+| Category | Tool (CLI subcommand) | Allowed flags |
+|----------|------------------------|---------------|
+| **device** | connect | `launch-mode`, `headless`, `serial`, `avd-name`, `timeout-ms` |
+| **device** | disconnect | (none) |
+| **device** | status | (none) |
+| **device** | list-targets | (none) |
+| **device** | launch-app | `package-name` |
+| **device** | terminate-app | `package-name` |
+| **device** | set-orientation | `orientation` |
+| **content** | take-screenshot | `output-path`, `name`, `include-base64`, `format`, `quality` |
+| **content** | start-recording | `bit-rate-mbps`, `size`, `time-limit-sec` |
+| **content** | stop-recording | `output-path`, `name` |
+| **a11y** | take-ui-snapshot | (none) |
+| **a11y** | find-element | `ref`, `resource-id`, `text`, `content-desc` |
+| **interaction** | tap | `ref`, `resource-id`, `text`, `content-desc`, `x`, `y` |
+| **interaction** | double-tap | `ref`, `resource-id`, `text`, `content-desc`, `x`, `y` |
+| **interaction** | long-press | `ref`, `resource-id`, `text`, `content-desc`, `x`, `y`, `duration-ms` |
+| **interaction** | swipe | `x1`, `y1`, `x2`, `y2`, `duration-ms` |
+| **interaction** | scroll | `direction`, `distance`, `duration-ms` |
+| **interaction** | input-text | `text`, `append`, `ref`, `resource-id`, `content-desc`, `x`, `y` |
+| **interaction** | press-key | `key` |
+| **interaction** | deep-link | `uri`, `package-name` |
+| **o11y** | log-read | `tail`, `since`, `until`, `pattern`, `level`, `parse-json`, `json-filter` (object), `coalesce` (object/boolean), `context-before`, `context-after`, `select` (array), `limit` |
+| **o11y** | log-follow | `max-buffer-lines` |
+| **o11y** | log-get-followed | `follow-id`, `drain`, `pattern`, `level`, `since`, `until`, `parse-json`, `json-filter` (object), `coalesce` (object/boolean), `context-before`, `context-after`, `select` (array), `limit` |
+| **o11y** | log-stop-follow | `follow-id` |
+| **o11y** | get-perf-metrics | `package-name`, `activity` |
+| **sync** | wait-for-network-idle | `timeout-ms`, `idle-time-ms`, `idle-threshold-bytes`, `poll-interval-ms` |
+| **figma** | compare-screen-with-design | `figma-file-key`, `figma-node-id`, `ref`, `figma-scale`, `mssim-mode`, `threshold`, `refresh` |
+
+**Android-specific notes:**
+- `interaction scroll` on Android legitimately takes `--direction` (enum `up`/`down`/`left`/`right`) — this is the opposite of the **browser** `interaction scroll` (§5 forbids `--direction` there). The browser-scoped scroll rule does NOT apply to Android.
+- `o11y log-read` / `log-get-followed` filters mirror backend `log`: `--json-filter`, `--coalesce`, `--select` are single object/array params — do NOT split.
+- `--no-drain` is NOT registered (`drain` is `z.boolean().optional()`, not `.default(true)`); only `--drain` (switch) exists. To send `drain: false`, call via `run execute` / MCP.
+- Boolean switches with no `--no-` variant: `headless`, `include-base64` (`.default(false)`), `append`, `parse-json`, `refresh` (`.default(false)`), `drain`.
+
+---
+
+## 5. Forbidden patterns (refs + skills must NOT use)
 
 - `--figma-url` (use `--figma-file-key` + `--figma-node-id`)
 - `--mssim-weight`, `--image-weight`, `--text-weight` (use `--weights` JSON)
 - `--limit-count`, `--limit-from` (use `--limit` JSON with `count`/`from`)
 - `--full-page true` or `--full-page false` (boolean = flag only: `--full-page`)
-- scroll: `--direction`, `--amount` (use `--mode`, `--dx`, `--dy`)
+- **browser** scroll: `--direction`, `--amount` (use `--mode`, `--dx`, `--dy`) — NOTE: this is browser-only; the **android** `interaction scroll` legitimately uses `--direction` (see §4)
 - navigation: `--snapshot-interactive-only`, `--snapshot-cursor-interactive` (use `--snapshot-options` JSON, e.g. `'{"interactiveOnly":true,"cursorInteractive":true}'`)
 - get-http-requests: `--status-min`, `--status-max` (use `--status` JSON, e.g. `'{"min":400,"max":599}'`)
 - backend `log` filters: do NOT split `--json-filter` / `--coalesce` / `--select` into multiple flags (each is a single object/array param)
 - backend `db` writes: do NOT use `--writable` without an `--allow-writes` connection, and do NOT use `db seed` without either an active writable transaction or `--allow-auto-commit`
 - backend cookies / default headers / metadata: do NOT pass `--cookies` / `--headers` / `--metadata` as repeated KV flags — they are single JSON params
-- legacy CLI binary names: do NOT use `browser-devtools-cli`, `node-devtools-cli`, or `browser-devtools-mcp` — the binaries are `ironbee-browser-devtools-cli` (alias `ironbee-devtools-cli`), `ironbee-node-devtools-cli`, `ironbee-backend-devtools-cli`
+- legacy CLI binary names: do NOT use `browser-devtools-cli`, `node-devtools-cli`, `backend-devtools-cli`, `android-devtools-cli`, or `browser-devtools-mcp` — the binaries are `ironbee-browser-devtools-cli` (alias `ironbee-devtools-cli`), `ironbee-node-devtools-cli`, `ironbee-backend-devtools-cli`, `ironbee-android-devtools-cli`
 - `default scenario-run`: this CLI subcommand does NOT exist (`scenario-run` is registered in the daemon's tool registry only). To run a scenario from CLI, use `run execute --code "await callTool('scenario-run', { name: '...' })"`
 - `--no-<flag>` for backend boolean fields whose Zod schema is `z.boolean().optional()` without `.default(true)` (e.g. `follow-redirects`, `use-cookie-jar`, `use-default-headers`, `use-default-metadata`, `include-control-frames`, `drain`, `allow-writes`, `allow-auto-commit`, `expect-stream`, `new-trace-id`, `replace`, `include-expired`, `sort-by-timestamp`, `writable`, `parse-json`): only `--<flag>` is registered as a switch. To send `false`, call via MCP / `run execute` instead.
+- `--no-<flag>` for android boolean fields (none use `.default(true)`): `headless`, `include-base64`, `append`, `parse-json`, `refresh`, `drain` are switches only — to send `false`, call via MCP / `run execute`. Do NOT split android `o11y log` filters (`--json-filter` / `--coalesce` / `--select` are single object/array params).
 
 ---
 
-## 5. Ref files → tools they document
+## 6. Ref files → tools they document
 
 | Ref file | Tools |
 |----------|--------|
@@ -183,19 +226,26 @@ Base request fields shared by `request_http`, `request_grpc`, `request_graphql`,
 | ironbee-backend-devtools-cli/references/log.md | register-source, unregister-source, list-sources, check-source, read, read-multi, follow, get-followed, stop-follow |
 | ironbee-backend-devtools-cli/references/db.md | connect, disconnect, list-connections, list-tables, describe-table, query, snapshot, diff, watch-changes, get-changes, transaction-begin, transaction-commit, transaction-rollback, seed, run-script |
 | ironbee-backend-devtools-cli/references/o11y.md | new-trace-id, set-trace-context, get-trace-context |
+| ironbee-android-devtools-cli/references/device.md | connect, disconnect, status, list-targets, launch-app, terminate-app, set-orientation |
+| ironbee-android-devtools-cli/references/content.md | take-screenshot, start-recording, stop-recording |
+| ironbee-android-devtools-cli/references/a11y.md | take-ui-snapshot, find-element |
+| ironbee-android-devtools-cli/references/interaction.md | tap, double-tap, long-press, swipe, scroll, input-text, press-key, deep-link |
+| ironbee-android-devtools-cli/references/o11y.md | log-read, log-follow, log-get-followed, log-stop-follow, get-perf-metrics |
+| ironbee-android-devtools-cli/references/sync.md | wait-for-network-idle |
+| ironbee-android-devtools-cli/references/figma.md | compare-screen-with-design |
 
 ---
 
-## 6. Check steps (run repeatedly)
+## 7. Check steps (run repeatedly)
 
 Scope: all files under `skills/` (refs + SKILL.md), **excluding** this file (CHECK_PLAN.md).
 
 1. **Forbidden grep:** Search `skills/` for forbidden patterns; fix any match in refs or SKILL.md.
-   - Patterns: `--figma-url`, `--mssim-weight`, `--image-weight`, `--text-weight`, `--limit-count`, `--limit-from`, `--full-page true`, `--full-page false`, `scroll.*--direction`, `scroll.*--amount`, `--snapshot-interactive-only`, `--snapshot-cursor-interactive`, `--status-min`, `--status-max`, legacy binary names (`browser-devtools-cli`, `node-devtools-cli`, `browser-devtools-mcp`) without `ironbee-` prefix.
-   - For scroll, only the **interaction scroll** tool is forbidden `--direction`/`--amount`; navigation `go-back-or-forward --direction` is allowed.
-2. **§5 vs refs:** Each ref path in §5 must exist under `skills/`. Each ref's content (sections/headings) must cover the tools listed in §5 for that ref (no tool in §5 missing from the ref, no ref file missing from §5).
-3. **Ref argument tables:** In each ref under `ironbee-browser-devtools-cli/references/`, `ironbee-node-devtools-cli/references/`, and `ironbee-backend-devtools-cli/references/`, every `| \`--...\` |` must be an allowed flag for the tool(s) that ref documents. Object/array params (limit, weights, margin, response, modifications, headers, query, body, metadata, request, client-messages, proto-source, source, overrides, subprotocols, header-names, metadata-names, cookies, names, json-filter, coalesce, select, sources, params, rows, persisted-query, data, and any other object/array in §1/§2/§3) must be a single `--param`, not split (e.g. no --limit-count, no --limit-from).
-4. **Skill examples:** Every `ironbee-browser-devtools-cli` / `ironbee-node-devtools-cli` / `ironbee-backend-devtools-cli` command in SKILL.md files must use only allowed flags; booleans as flag only (e.g. `--full-page` not `--full-page true`). Object params in examples must use single `--param` with JSON (e.g. `--limit '{"count":10,"from":"end"}'`).
+   - Patterns: `--figma-url`, `--mssim-weight`, `--image-weight`, `--text-weight`, `--limit-count`, `--limit-from`, `--full-page true`, `--full-page false`, `scroll.*--direction`, `scroll.*--amount`, `--snapshot-interactive-only`, `--snapshot-cursor-interactive`, `--status-min`, `--status-max`, legacy binary names (`browser-devtools-cli`, `node-devtools-cli`, `backend-devtools-cli`, `android-devtools-cli`, `browser-devtools-mcp`) without `ironbee-` prefix.
+   - For scroll, only the **browser** `interaction scroll` tool is forbidden `--direction`/`--amount`; navigation `go-back-or-forward --direction` is allowed, and the **android** `interaction scroll` legitimately uses `--direction` (exclude `ironbee-android-devtools-cli/` from the scroll grep, or whitelist its `--direction up|down|left|right`).
+2. **§6 vs refs:** Each ref path in §6 must exist under `skills/`. Each ref's content (sections/headings) must cover the tools listed in §6 for that ref (no tool in §6 missing from the ref, no ref file missing from §6).
+3. **Ref argument tables:** In each ref under `ironbee-browser-devtools-cli/references/`, `ironbee-node-devtools-cli/references/`, `ironbee-backend-devtools-cli/references/`, and `ironbee-android-devtools-cli/references/`, every `| \`--...\` |` must be an allowed flag for the tool(s) that ref documents. Object/array params (limit, weights, margin, response, modifications, headers, query, body, metadata, request, client-messages, proto-source, source, overrides, subprotocols, header-names, metadata-names, cookies, names, json-filter, coalesce, select, sources, params, rows, persisted-query, data, and any other object/array in §1–§4) must be a single `--param`, not split (e.g. no --limit-count, no --limit-from).
+4. **Skill examples:** Every `ironbee-browser-devtools-cli` / `ironbee-node-devtools-cli` / `ironbee-backend-devtools-cli` / `ironbee-android-devtools-cli` command in SKILL.md files must use only allowed flags; booleans as flag only (e.g. `--full-page` not `--full-page true`). Object params in examples must use single `--param` with JSON (e.g. `--limit '{"count":10,"from":"end"}'`).
 5. **Run 3 full passes;** if any pass finds an issue, fix and re-run from step 1.
 
-**Maintenance:** When MCP adds or renames tools, update §1 / §2 / §3 (allowed flags) and §5 (ref → tools) so the plan stays the source of truth for checks.
+**Maintenance:** When MCP adds or renames tools, update §1–§4 (allowed flags) and §6 (ref → tools) so the plan stays the source of truth for checks.
