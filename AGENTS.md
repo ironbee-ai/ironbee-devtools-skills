@@ -20,8 +20,8 @@ Specifically:
 - A tool's CLI subcommand name comes from its `name()` method: `domain_command-name` → CLI `domain command-name`. Tools whose name has no underscore (e.g. `scenario-add`, `execute`) fall under the auto-generated `default` domain — **with two exceptions**: `execute` is special-cased to `run execute` in the CLI runner, and `scenario-run` is registered only in the daemon's `ToolRegistry` (not in `cliProvider.tools`), so it has **no CLI subcommand at all** — invoke it via `cli run execute --code "await callTool('scenario-run', { name: '...' })"` or from any MCP client.
 - A tool's allowed CLI flags come from its Zod `inputSchema()`: every camelCase field becomes a kebab-case flag. Object and array fields stay as **single JSON-valued flags** (`--params '[...]'`), never split into per-key flags. Boolean fields typed `z.boolean().optional()` (without `.default(true)`) become a single switch — passing it sends `true`, omitting it sends `undefined` and the server applies its default. **`--no-<flag>` is NOT auto-registered**; only `z.boolean().default(true)` wraps generate both `--flag` and `--no-flag`. To force `false` from CLI on these fields, call via `run execute` / MCP.
 - A tool's description in the skill prose should match the substance of `description()` in code, not invent new behavior.
-- The CLI binary names live in upstream `package.json`'s `bin` block: `ironbee-devtools-cli` (browser default, alias `ironbee-browser-devtools-cli`), `ironbee-node-devtools-cli`, `ironbee-backend-devtools-cli`, `ironbee-android-devtools-cli`. Never use the legacy `browser-devtools-cli` / `node-devtools-cli` / `backend-devtools-cli` / `android-devtools-cli` / `browser-devtools-mcp` names. (Upstream also has an `ios` platform folder, but it ships **no CLI binary** yet — do not add an iOS skill until `package.json` `bin` lists `ironbee-ios-devtools-cli`.)
-- The default daemon port is `2020` for all four CLIs. When multiple daemons run simultaneously the examples should pick different `--port` values (browser 2020, node 2021, backend 2022, android 2023 by convention).
+- The CLI binary names live in upstream `package.json`'s `bin` block: `ironbee-devtools-cli` (browser default, alias `ironbee-browser-devtools-cli`), `ironbee-node-devtools-cli`, `ironbee-backend-devtools-cli`, `ironbee-android-devtools-cli`, `ironbee-terminal-devtools-cli`. Never use the legacy `browser-devtools-cli` / `node-devtools-cli` / `backend-devtools-cli` / `android-devtools-cli` / `terminal-devtools-cli` / `browser-devtools-mcp` names. (Upstream also has an `ios` platform folder, but it ships **no CLI binary** yet — do not add an iOS skill until `package.json` `bin` lists `ironbee-ios-devtools-cli`.)
+- The default daemon port is `2020` for all five CLIs. When multiple daemons run simultaneously the examples should pick different `--port` values (browser 2020, node 2021, backend 2022, android 2023, terminal 2024 by convention).
 
 When in doubt, read the actual `name()` / `description()` / `inputSchema()` of the upstream tool — that is the contract.
 
@@ -71,14 +71,24 @@ skills/
       content.md                     # take-screenshot, start-recording, stop-recording
       a11y.md                        # take-ui-snapshot, find-element (UI/accessibility tree)
       interaction.md                 # tap, double-tap, long-press, swipe, scroll, input-text, press-key, deep-link
-      o11y.md                        # log-{read,follow,get-followed,stop-follow} (logcat), get-perf-metrics
+      o11y.md                        # log-{read,follow,get-followed,stop-follow} (logcat), get-http-requests, get-perf-metrics, {new-trace-id,set-trace-context,get-trace-context}
+      stub.md                        # mock-http-response, intercept-http-request, list, clear (Frida OkHttp hook; proxy-free)
       sync.md                        # wait-for-network-idle (adb /proc/net/dev sampling)
       figma.md                       # compare-screen-with-design (screen vs Figma node)
+
+  ironbee-terminal-devtools-cli/
+    SKILL.md                         # Terminal platform CLI overview (PTY-driven CLIs/REPLs/TUIs; spawns the process, no external attach)
+    references/
+      pty.md                         # start, stop, run, signal, resize, list (pane lifecycle)
+      interaction.md                 # send-keys (tmux key syntax), send-text
+      content.md                     # capture (stream | screen), get-cursor
+      sync.md                        # wait-for (regex), wait-for-idle
 
   # Task-specific skills — workflow-shaped wrappers around the CLI skills
   browser-testing/SKILL.md
   backend-testing/SKILL.md
-  mobile-testing/SKILL.md            # Android emulator app testing (drive UI, read UI tree, logcat, verify)
+  mobile-testing/SKILL.md            # Android emulator app testing (drive UI, read UI tree, logcat, HTTP capture/mock, verify)
+  terminal-testing/SKILL.md          # Drive interactive terminal programs over a PTY (shells, REPLs, TUIs)
   debugging/SKILL.md
   visual-testing/SKILL.md
   performance-audit/SKILL.md
@@ -88,7 +98,7 @@ skills/
   observability/SKILL.md
 ```
 
-Note: the Android CLI does **not** register `scenario-{add,update,delete,list,search}` subcommands (those live in browser/backend `cliProvider.tools` only). It does expose the shared `run execute`, and `scenario-run` is reachable from inside `run execute`.
+Note: the Android and Terminal CLIs do **not** register `scenario-{add,update,delete,list,search}` subcommands (those live in browser/backend `cliProvider.tools` only). They do expose the shared `run execute`, and `scenario-run` is reachable from inside `run execute`.
 
 ### CLI skill vs task-specific skill — when to add which
 
@@ -120,7 +130,7 @@ Use relative paths and the folder names exactly: `[../ironbee-backend-devtools-c
 
 ### CLI examples
 Every CLI example in a `SKILL.md` or a `references/*.md` file must use:
-- the correct binary name (no legacy `browser-devtools-cli` / `node-devtools-cli` / `backend-devtools-cli` / `android-devtools-cli` / `browser-devtools-mcp`)
+- the correct binary name (no legacy `browser-devtools-cli` / `node-devtools-cli` / `backend-devtools-cli` / `android-devtools-cli` / `terminal-devtools-cli` / `browser-devtools-mcp`)
 - only flags that exist on the tool — verified against `skills/CHECK_PLAN.md` §1–§4
 - single JSON-valued flags for object/array params — `--limit '{"count":10}'`, NOT `--limit-count 10`
 - boolean flags as the flag alone (`--full-page`, not `--full-page true`)
@@ -141,7 +151,7 @@ Each tool gets a flag table in this exact shape:
 - For mutually-exclusive params (e.g. `--code` vs `--file`), mark each `Conditional` and add a footnote.
 
 ### Naming consistency
-Always say "ironbee-devtools" / "IronBee DevTools" — never "browser-devtools-mcp", "browser-devtools-cli", or "node-devtools-cli" (these are the pre-rebrand names and are listed as forbidden in `CHECK_PLAN.md` §5).
+Always say "ironbee-devtools" / "IronBee DevTools" — never "browser-devtools-mcp", "browser-devtools-cli", or "node-devtools-cli" (these are the pre-rebrand names and are listed as forbidden in `CHECK_PLAN.md` §6).
 
 ## The CHECK_PLAN.md contract
 
@@ -151,9 +161,10 @@ Always say "ironbee-devtools" / "IronBee DevTools" — never "browser-devtools-m
 - §2 lists node tools and their flags.
 - §3 lists backend tools and their flags.
 - §4 lists android tools and their flags.
-- §5 lists forbidden patterns (legacy names, split-up object flags, the browser scroll's `--direction`, etc.).
-- §6 maps `references/<domain>.md` files to the tools they document.
-- §7 is the check procedure (run the forbidden grep, validate refs against §6, validate flag tables against §1–§4, run 3 passes).
+- §5 lists terminal tools and their flags.
+- §6 lists forbidden patterns (legacy names, split-up object flags, the browser scroll's `--direction`, etc.).
+- §7 maps `references/<domain>.md` files to the tools they document.
+- §8 is the check procedure (run the forbidden grep, validate refs against §7, validate flag tables against §1–§5, run 3 passes).
 
 **When upstream `ironbee-devtools` adds, renames, or removes a tool or flag, update CHECK_PLAN.md FIRST, then the corresponding `references/*.md` and the SKILL.md examples.** That ordering keeps CHECK_PLAN.md authoritative.
 

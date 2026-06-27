@@ -1,6 +1,6 @@
 # IronBee DevTools Skills
 
-Skills for [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools) — AI agent skills for browser automation, Node.js debugging, backend service verification (HTTP/gRPC/GraphQL/WS + log capture + database), and Android emulator testing.
+Skills for [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools) — AI agent skills for browser automation, Node.js debugging, backend service verification (HTTP/gRPC/GraphQL/WS + log capture + database), Android emulator testing, and driving interactive terminal programs (CLIs/REPLs/TUIs over a PTY).
 
 ## Installation
 
@@ -25,7 +25,8 @@ npm install -g @ironbee-ai/devtools
 | [ironbee-browser-devtools-cli](skills/ironbee-browser-devtools-cli/SKILL.md) | Browser platform CLI (Playwright-based; navigation, content, interaction, a11y, o11y, debug, stub, sync, react, figma, scenario, execute) |
 | [ironbee-node-devtools-cli](skills/ironbee-node-devtools-cli/SKILL.md) | Node.js platform CLI (Inspector-protocol debugging: tracepoints, logpoints, exceptionpoints, watches) |
 | [ironbee-backend-devtools-cli](skills/ironbee-backend-devtools-cli/SKILL.md) | Backend platform CLI (HTTP/gRPC/GraphQL/WS request, log capture, Postgres/MySQL/SQLite verification) |
-| [ironbee-android-devtools-cli](skills/ironbee-android-devtools-cli/SKILL.md) | Android emulator CLI (adb-driven; device, content, a11y UI tree, interaction, logcat o11y, sync, figma) |
+| [ironbee-android-devtools-cli](skills/ironbee-android-devtools-cli/SKILL.md) | Android emulator CLI (adb-driven; device, content, a11y UI tree, interaction, o11y logcat + in-process HTTP capture + trace context, stub mocking, sync, figma) |
+| [ironbee-terminal-devtools-cli](skills/ironbee-terminal-devtools-cli/SKILL.md) | Terminal platform CLI (PTY-driven interactive CLIs/REPLs/TUIs: pty lifecycle, send keys/text, capture stream/screen, wait-for sync) |
 
 **ironbee-browser-devtools-cli Domain References:**
 - [navigation](skills/ironbee-browser-devtools-cli/references/navigation.md) - Page navigation (go-to, go-back-or-forward, reload)
@@ -55,9 +56,16 @@ npm install -g @ironbee-ai/devtools
 - [content](skills/ironbee-android-devtools-cli/references/content.md) - Screenshot and screen recording
 - [a11y](skills/ironbee-android-devtools-cli/references/a11y.md) - UI/accessibility tree (take-ui-snapshot, find-element)
 - [interaction](skills/ironbee-android-devtools-cli/references/interaction.md) - Tap, swipe, scroll, type, keys, deep links
-- [o11y](skills/ironbee-android-devtools-cli/references/o11y.md) - Logcat capture + app performance metrics
+- [o11y](skills/ironbee-android-devtools-cli/references/o11y.md) - Logcat capture, in-process HTTP(S) capture, app performance, W3C trace context
+- [stub](skills/ironbee-android-devtools-cli/references/stub.md) - Proxy-free HTTP mocking / request interception (Frida OkHttp hook)
 - [sync](skills/ironbee-android-devtools-cli/references/sync.md) - Wait for emulator network idle
 - [figma](skills/ironbee-android-devtools-cli/references/figma.md) - Figma design comparison (screen vs node)
+
+**ironbee-terminal-devtools-cli References:**
+- [pty](skills/ironbee-terminal-devtools-cli/references/pty.md) - Pane lifecycle (start, stop, run, signal, resize, list)
+- [interaction](skills/ironbee-terminal-devtools-cli/references/interaction.md) - Send keystrokes / literal text (send-keys, send-text)
+- [content](skills/ironbee-terminal-devtools-cli/references/content.md) - Read output: raw stream or rendered screen (capture, get-cursor)
+- [sync](skills/ironbee-terminal-devtools-cli/references/sync.md) - Block until output matches or goes idle (wait-for, wait-for-idle)
 
 ### Task-Specific Skills
 
@@ -72,7 +80,8 @@ npm install -g @ironbee-ai/devtools
 | [api-testing](skills/api-testing/SKILL.md) | Browser-side API mocking and request interception (see `backend-testing` for server-side API testing) |
 | [react-debugging](skills/react-debugging/SKILL.md) | React component inspection |
 | [observability](skills/observability/SKILL.md) | Distributed tracing and monitoring |
-| [mobile-testing](skills/mobile-testing/SKILL.md) | Android emulator app testing (connect, drive UI, read UI tree, capture logcat, verify) |
+| [mobile-testing](skills/mobile-testing/SKILL.md) | Android emulator app testing (connect, drive UI, read UI tree, capture logcat + HTTP traffic, mock/intercept, verify) |
+| [terminal-testing](skills/terminal-testing/SKILL.md) | Drive interactive terminal programs over a PTY (shells, REPLs, TUIs): spawn, send keys/text, wait-for output, capture stream/screen, verify |
 
 ## Quick Start
 
@@ -100,6 +109,10 @@ PLATFORM=android ironbee-android-devtools-cli daemon start --port 2023
 ironbee-android-devtools-cli --port 2023 --json device list-targets
 ironbee-android-devtools-cli --port 2023 device connect --serial emulator-5554
 ironbee-android-devtools-cli --port 2023 --json a11y take-ui-snapshot
+
+# Terminal (interactive CLIs/REPLs/TUIs over a PTY; use --port 2024 if other daemons are running)
+PLATFORM=terminal ironbee-terminal-devtools-cli daemon start --port 2024
+ironbee-terminal-devtools-cli --port 2024 --json pty run --command "npm test"
 ```
 
 `ironbee-browser-devtools-cli` and `ironbee-devtools-cli` are aliases — same binary, browser platform.

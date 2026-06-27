@@ -1,6 +1,6 @@
 ---
 name: mobile-testing
-description: Automated Android app testing on an emulator — connect to an AVD, drive the UI (tap/swipe/type/keys/deep links), read the UI/accessibility tree, capture screenshots/recordings and logcat, and verify app state. Use for testing Android apps, mobile UI flows, login/checkout on Android, or emulator-based verification. Emulator only (no physical devices, no iOS). For web pages use browser-testing; for server APIs use backend-testing.
+description: Automated Android app testing on an emulator — connect to an AVD, drive the UI (tap/swipe/type/keys/deep links), read the UI/accessibility tree, capture screenshots/recordings and logcat, capture/mock/intercept the app's HTTP(S) traffic in-process (Frida OkHttp hook — no proxy/CA, pinning bypassed) and pin a W3C trace id, and verify app state. Use for testing Android apps, mobile UI flows, login/checkout on Android, or emulator-based verification. Emulator only (no physical devices, no iOS); network capture/mocking needs a rootable emulator image. For web pages use browser-testing; for server APIs use backend-testing.
 allowed-tools: Bash(ironbee-android-devtools-cli:*)
 ---
 
@@ -15,6 +15,7 @@ This skill activates when:
 - User wants to automate taps/swipes/typing on an emulator
 - User needs to verify Android app behavior (navigation, forms, login/checkout)
 - User wants to capture logcat or app performance during a flow
+- User wants to inspect, mock, or intercept the app's HTTP(S) requests, or correlate them to a backend by trace id
 - User mentions an AVD, emulator, deep link, or `adb`
 
 Emulator only — no physical devices, no iOS. For web pages use [browser-testing](../browser-testing/SKILL.md); for server APIs use [backend-testing](../backend-testing/SKILL.md).
@@ -66,6 +67,18 @@ ironbee-android-devtools-cli content start-recording
 ironbee-android-devtools-cli content stop-recording --name checkout-flow
 ironbee-android-devtools-cli --json o11y log-read --tail 200 --level ERROR
 ironbee-android-devtools-cli --json o11y get-perf-metrics --package-name com.example.app --activity .MainActivity
+```
+
+### Capture / mock app HTTP traffic (Frida OkHttp hook; rootable emulator)
+Network capture is **forward-looking** — start it, trigger traffic, then read. The first `get-http-requests` call starts capture; OkHttp-based stacks only (React Native/Expo, Retrofit, `HttpURLConnection`); native/Flutter/Cronet are not covered.
+```bash
+ironbee-android-devtools-cli --json o11y new-trace-id                 # pin a trace id for backend correlation
+ironbee-android-devtools-cli --json o11y get-http-requests            # first call starts capture
+ironbee-android-devtools-cli --json o11y get-http-requests --url-pattern "*/api/*" --include-headers --include-bodies
+ironbee-android-devtools-cli --json stub mock-http-response --url-glob "https://api.example.com/me" --status 200 --body '{"name":"Alice"}'
+ironbee-android-devtools-cli --json stub intercept-http-request --url-glob "https://api.example.com/*" --set-headers '{"X-Test":"1"}'
+ironbee-android-devtools-cli --json stub list
+ironbee-android-devtools-cli stub clear
 ```
 
 ## Basic Testing Workflow

@@ -1,12 +1,14 @@
 ---
 name: ironbee-android-devtools-cli
-description: CLI for driving an Android emulator (AVD) over adb. Use when the user needs to connect to an emulator (attach to a running one or boot/manage an AVD), tap/swipe/type on the UI, read the UI/accessibility tree, take screenshots or screen recordings, capture logcat, measure app performance, wait for network idle, or compare a screen against a Figma design. Emulator-only (no physical devices, no on-device tracepoints). Requires daemon; connect a device before other commands.
+description: CLI for driving an Android emulator (AVD) over adb. Use when the user needs to connect to an emulator (attach to a running one or boot/manage an AVD), tap/swipe/type on the UI, read the UI/accessibility tree, take screenshots or screen recordings, capture logcat, capture HTTP(S) requests in-process (Frida OkHttp hook — no proxy/CA, pinning bypassed), mock/intercept HTTP responses, pin a W3C trace id across app API calls, measure app performance, wait for network idle, or compare a screen against a Figma design. Emulator-only (no physical devices, no on-device tracepoints); network capture/mocking needs a rootable emulator image. Requires daemon; connect a device before other commands.
 allowed-tools: Bash(ironbee-android-devtools-cli:*)
 ---
 
 # IronBee Android DevTools CLI
 
 Command-line interface for driving an Android emulator over a single bridge — `adb`. Part of [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools). Collects the same data categories as the other platforms — screenshots, video, logs (logcat), the UI/accessibility tree, and performance metrics — and drives the UI via taps, swipes, key events, text input, and deep links.
+
+It also captures HTTP(S) traffic **in-process via a Frida OkHttp hook** — no proxy, no CA install, certificate pinning bypassed — and can mock or intercept those requests and pin a W3C trace id across the app's API calls. This path covers OkHttp-based stacks (React Native/Expo, Retrofit, Android `HttpURLConnection`) over HTTP/1.1 and HTTP/2; native / Flutter / Cronet are not covered. It provisions `frida-server` on first use, so it needs a **rootable emulator image** (Google APIs or AOSP — not a Play Store image).
 
 Scope: **Android emulator only.** Physical devices and on-device debugging (tracepoints/logpoints/etc.) are out of scope. For browser UIs use [../ironbee-browser-devtools-cli/SKILL.md](../ironbee-browser-devtools-cli/SKILL.md); for Node.js processes use [../ironbee-node-devtools-cli/SKILL.md](../ironbee-node-devtools-cli/SKILL.md); for server APIs use [../ironbee-backend-devtools-cli/SKILL.md](../ironbee-backend-devtools-cli/SKILL.md).
 
@@ -85,7 +87,8 @@ Emulator performance numbers are NOT representative of a real device (the emulat
 | content | Screenshot and screen recording (take-screenshot, start-recording, stop-recording) | [content](./references/content.md) |
 | a11y | UI/accessibility tree and element resolution (take-ui-snapshot, find-element) | [a11y](./references/a11y.md) |
 | interaction | Tap, swipe, scroll, type, keys, deep links (tap, double-tap, long-press, swipe, scroll, input-text, press-key, deep-link) | [interaction](./references/interaction.md) |
-| o11y | Logcat capture + app performance (log-read, log-follow, log-get-followed, log-stop-follow, get-perf-metrics) | [o11y](./references/o11y.md) |
+| o11y | Logcat capture, in-process HTTP(S) capture, performance, W3C trace context (log-read, log-follow, log-get-followed, log-stop-follow, get-http-requests, get-perf-metrics, new-trace-id, set-trace-context, get-trace-context) | [o11y](./references/o11y.md) |
+| stub | Proxy-free HTTP mocking / request interception via the Frida OkHttp hook (mock-http-response, intercept-http-request, list, clear) | [stub](./references/stub.md) |
 | sync | Wait for emulator network idle (wait-for-network-idle) | [sync](./references/sync.md) |
 | figma | Compare the current screen against a Figma design (compare-screen-with-design) | [figma](./references/figma.md) |
 | execute | Batch tool calls via JavaScript (`run execute`; CLI and MCP) — see browser CLI [execute](../ironbee-browser-devtools-cli/references/execute.md) reference. **Note:** only `callTool` is available inside the VM (no `page` binding — that is browser-only). |
@@ -148,6 +151,11 @@ ironbee-android-devtools-cli config
 | `ANDROID_LOG_BUFFER_SIZE` | number | `1000` | Per-follower logcat ring-buffer line cap (`o11y log-follow`). |
 | `ANDROID_LOG_REDACT_ENABLE` | boolean | `true` | Redact well-known secrets from logcat before returning lines. |
 | `ANDROID_IME_ENABLE` | boolean | `true` | Route `interaction input-text` through an on-device IME (Unicode-safe) instead of adb keystrokes. |
+| `ANDROID_FRIDA_SERVER_PATH` | string | (auto-download) | Explicit path to a `frida-server` binary for network capture; omit to let the daemon download/provision it. |
+| `ANDROID_HTTP_REQUESTS_BUFFER_SIZE` | number | `1000` | Per-session ring-buffer cap for captured HTTP requests (`o11y get-http-requests`). |
+| `ANDROID_HTTP_BODY_MAX_BYTES` | number | `262144` | Max captured request/response body size in bytes (larger bodies are truncated). |
+| `ANDROID_HTTP_HEADERS_REDACT` | string (csv) | `authorization,cookie,x-api-key` | Header names redacted when `--include-headers` is set. |
+| `ANDROID_HTTP_BODY_REDACT_KEYS` | string (csv) | `password,token,secret,…` | JSON body keys redacted recursively when `--include-bodies` is set. |
 
 ## Examples
 
@@ -185,6 +193,38 @@ ironbee-android-devtools-cli $SESSION interaction tap --text "Checkout"
 
 # Drain the buffered lines, filtered to errors
 ironbee-android-devtools-cli $SESSION --json o11y log-get-followed --follow-id <id> --level ERROR
+```
+
+### Capture (and trace-correlate) app HTTP traffic
+
+Network capture is forward-looking — start it, then trigger traffic, then read. Requires a rootable emulator image.
+
+```bash
+SESSION="--session-id net"
+
+ironbee-android-devtools-cli $SESSION device connect --serial emulator-5554
+ironbee-android-devtools-cli $SESSION device launch-app --package-name com.example.app
+
+# Pin a trace id the backend can later be searched by, then start capture
+ironbee-android-devtools-cli $SESSION --json o11y new-trace-id
+ironbee-android-devtools-cli $SESSION --json o11y get-http-requests   # first call starts capture
+
+# Trigger traffic in the app, then read what was captured (headers/bodies opt-in)
+ironbee-android-devtools-cli $SESSION interaction tap --text "Refresh"
+ironbee-android-devtools-cli $SESSION --json o11y get-http-requests --url-pattern "*/api/*" --include-headers --include-bodies
+```
+
+### Mock or intercept a response
+
+```bash
+# Short-circuit an endpoint with a canned response
+ironbee-android-devtools-cli --json stub mock-http-response --url-glob "https://api.example.com/me" --status 200 --body '{"name":"Alice"}'
+
+# Or mutate an outgoing request's headers
+ironbee-android-devtools-cli --json stub intercept-http-request --url-glob "https://api.example.com/*" --set-headers '{"X-Test":"1"}'
+
+ironbee-android-devtools-cli --json stub list
+ironbee-android-devtools-cli stub clear
 ```
 
 ### Batch with execute
