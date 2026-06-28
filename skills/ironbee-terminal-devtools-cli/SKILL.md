@@ -95,9 +95,9 @@ There is no assert tool and no fixed-delay step. Send input, then **block on exp
 | interaction | Send keystrokes / literal text (send-keys, send-text) | [interaction](./references/interaction.md) |
 | content | Read output: raw stream or rendered screen, cursor position (capture, get-cursor) | [content](./references/content.md) |
 | sync | Block until output matches or goes idle (wait-for, wait-for-idle) | [sync](./references/sync.md) |
-| execute | Batch tool calls via JavaScript (`run execute`; CLI and MCP) — see browser CLI [execute](../ironbee-browser-devtools-cli/references/execute.md) reference. **Note:** only `callTool` is available inside the VM (no `page` binding — that is browser-only). |
+| execute | Batch tool calls via JavaScript (`run execute`; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** only `callTool` is available inside the VM (no `page` binding — that is browser-only). |
 
-**No `scenario` CRUD on this CLI.** The terminal CLI does not register `scenario-add` / `scenario-update` / `scenario-delete` / `scenario-list` / `scenario-search` subcommands. The platform-agnostic `scenario-run` is still reachable from inside `run execute` via `await callTool('scenario-run', { name: '...' })`.
+**Full `scenario` surface on this CLI.** The terminal CLI registers the scenario CRUD subcommands (`scenario-add` / `scenario-update` / `scenario-delete` / `scenario-list` / `scenario-search`) plus a direct `scenario-run` subcommand under the `default` group — e.g. `ironbee-terminal-devtools-cli default scenario-run --name <name>` (with `--args` / `--param key=value` / `--timeout-ms`). `scenario-run` is also reachable from inside `run execute` via `await callTool('scenario-run', { name: '...' })`. See the [scenario](./references/scenario.md) reference. Inside a scenario script only `callTool` is available (no `page` binding — that is browser-only).
 
 ## Secret redaction
 

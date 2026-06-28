@@ -1,0 +1,75 @@
+# Execute Tool
+
+Batch-execute multiple tool calls in a single request via custom JavaScript. Available in both **CLI** and **MCP**. Reduces round-trips and token usage. On the Android platform the VM exposes only `callTool(name, input, returnOutput?)` to invoke other tools (no `page` binding — that is browser-only).
+
+## execute
+
+Run JavaScript in the session VM. Code is the body only (no async wrapper). Use `await callTool(name, input, returnOutput?)` to call other tools (no `page` binding — that is browser-only).
+
+```bash
+ironbee-android-devtools-cli run execute (--code "<javascript>" | --file <path>) [options]
+```
+
+**Arguments:**
+
+| Argument | Type | Required | Default | Description |
+|----------|------|----------|---------|-------------|
+| `--code` | string | Yes* | - | JavaScript code (body only; do not wrap in async function). Use `await callTool(name, input, returnOutput?)`. |
+| `--file` | string | Yes* | - | Read script body from a UTF-8 file. Mutually exclusive with `--code`; provide exactly one. |
+| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the entire execution in ms. Max: 120000. |
+
+\*Exactly one of `--code` or `--file` is required.
+
+> **`args` is MCP-only.** The `execute` MCP tool also accepts an `args` object, exposed inside the code as the `args` binding (default `{}`, opaque/not validated — read via plain JS, e.g. `const { baseUrl } = args;`). The CLI `run execute` command does **not** register an `--args` flag — from the CLI either inline the values into `--code`, or run a saved scenario with `await callTool('scenario-run', { name, args })`, which does forward `args`.
+
+**Description:**
+
+- Code runs in an async context; use `await` and `return` directly.
+- Max 50 tool calls per execution; fail-fast on first error with `failedTool` in the response.
+
+**Bindings (available inside your code):**
+
+| Binding | Description |
+|--------|-------------|
+| **`callTool(name, input, returnOutput?)`** | Invoke any registered MCP tool from inside execute. **Always use `await`** — it returns a Promise. See below. |
+| **`args`** | Plain object from the MCP `args` input (default `{}`); opaque, not validated. Read via plain JS, e.g. `const { baseUrl } = args;`. Empty when invoked via the CLI `run execute` (no `--args` flag) — inline values into `--code` there instead. |
+
+(No `page` binding — that is browser-only.)
+
+**`callTool(name, input, returnOutput?)` — arguments:**
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `name` | string | Yes | Tool name with underscore (e.g. `'device_launch-app'`, `'content_take-screenshot'`, `'a11y_take-ui-snapshot'`). |
+| `input` | object | Yes | Tool input: key-value map matching the tool’s parameters (camelCase, e.g. `{ packageName: 'com.example.app' }`, `{ ref: 'e5' }`, `{ text: 'Sign in' }`). |
+| `returnOutput` | boolean | No | Default `false`. When `true`, the tool’s output is attached to that call’s entry in the response `toolCalls` array (as `output`) — and still returned from `callTool` for in-code use. |
+
+- **Usage:** `await callTool('device_launch-app', { packageName: 'com.example.app' });` or `const out = await callTool('a11y_take-ui-snapshot', {}, true);` — on failure `callTool` throws; response includes `failedTool` with the tool name and error.
+
+**Examples:**
+
+```bash
+# Read device status
+ironbee-android-devtools-cli run execute --code "return await callTool('device_status', {}, true);"
+
+# Batch: snapshot the UI tree then screenshot (returnOutput=true to get results in response)
+ironbee-android-devtools-cli run execute --code "await callTool('a11y_take-ui-snapshot', {}, true); await callTool('content_take-screenshot', {}, true);"
+
+# Custom timeout
+ironbee-android-devtools-cli run execute --code "await callTool('o11y_log-read', {}, true);" --timeout-ms 10000
+
+# Run script body from a file
+ironbee-android-devtools-cli run execute --file ./scripts/login-flow.js
+
+# JSON output
+ironbee-android-devtools-cli --json run execute --code "return await callTool('device_status', {}, true);"
+```
+
+**Output (JSON):**
+
+Response includes:
+
+- `toolCalls` — the complete, ordered list of every nested `callTool` invocation. Each entry always has `name` plus per-call timing (`startTime`, `endTime`, `duration` in ms); `output` is present only when the call used `returnOutput: true`; composite calls (`scenario-run`) expose the inner run's `toolCalls` under `children` (recursively).
+- `logs` — captured `console.log` / `warn` / `error`.
+- `result` — the code's return value (JSON-safe; undefined on error or when nothing is returned).
+- `error` and optionally `failedTool` (`{ name, error }`) on failure — partial `toolCalls` / `logs` are still returned.

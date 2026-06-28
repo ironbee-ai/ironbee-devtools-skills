@@ -68,8 +68,8 @@ ironbee-node-devtools-cli --json --quiet --session-id "debug-session" <command>
 | Domain | Description | Reference |
 |--------|-------------|-----------|
 | debug | Connection, tracepoints, logpoints, exceptionpoints, watch, snapshots | [debug](./references/debug.md) |
-| scenario | Reusable JS scripts (add, update, delete, list, search, run) — see browser CLI [scenario](../ironbee-browser-devtools-cli/references/scenario.md) reference; same surface |
-| execute | Batch JavaScript execution (run execute; CLI and MCP) — see browser CLI [execute](../ironbee-browser-devtools-cli/references/execute.md) reference. **Note:** the `page` binding is browser-only; on node only `callTool` is available inside the VM. |
+| scenario | Reusable JS scripts (add, update, delete, list, search, run; `scenario-run` is a direct subcommand, optional typed `params` contract) — full surface registered on the node CLI; see the [scenario](./references/scenario.md) reference. **Note:** the `page` binding is browser-only; inside a node scenario script only `callTool` is available. |
+| execute | Batch JavaScript execution (run execute; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** the `page` binding is browser-only; on node only `callTool` is available inside the VM. |
 
 ## Connection Methods
 

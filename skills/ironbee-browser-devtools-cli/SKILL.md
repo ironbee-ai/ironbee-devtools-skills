@@ -206,7 +206,7 @@ ironbee-browser-devtools-cli run execute --file ./scripts/login-flow.js
 
 ### Scenarios (reusable JS)
 
-The five scenario CRUD tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). `scenario-run` is **not** a direct CLI subcommand; invoke it through `run execute`.
+The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (CRUD + `scenario-run`) is registered on **all five platform CLIs** (browser, node, backend, android, terminal). A scenario can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
 
 ```bash
 # Register a scenario at the project scope
@@ -219,8 +219,11 @@ ironbee-browser-devtools-cli default scenario-add \
 ironbee-browser-devtools-cli default scenario-list
 ironbee-browser-devtools-cli default scenario-search --query "login"
 
-# Run a scenario via the execute VM (scenario-run is not a direct CLI subcommand)
-ironbee-browser-devtools-cli run execute --code "await callTool('scenario-run', { name: 'login-flow' }, true);"
+# Run a scenario directly (scenario-run is a CLI subcommand on every platform)
+ironbee-browser-devtools-cli default scenario-run --name login-flow
+
+# Parameterize: --args JSON, or repeatable --param key=value (coerced to declared param types)
+ironbee-browser-devtools-cli default scenario-run --name login-flow --param email=user@example.com
 ```
 
 Equivalent MCP tool names (all six are MCP-registered): `scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-run` (flat, no domain prefix).

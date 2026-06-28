@@ -91,9 +91,9 @@ Emulator performance numbers are NOT representative of a real device (the emulat
 | stub | Proxy-free HTTP mocking / request interception via the Frida OkHttp hook (mock-http-response, intercept-http-request, list, clear) | [stub](./references/stub.md) |
 | sync | Wait for emulator network idle (wait-for-network-idle) | [sync](./references/sync.md) |
 | figma | Compare the current screen against a Figma design (compare-screen-with-design) | [figma](./references/figma.md) |
-| execute | Batch tool calls via JavaScript (`run execute`; CLI and MCP) — see browser CLI [execute](../ironbee-browser-devtools-cli/references/execute.md) reference. **Note:** only `callTool` is available inside the VM (no `page` binding — that is browser-only). |
+| execute | Batch tool calls via JavaScript (`run execute`; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** only `callTool` is available inside the VM (no `page` binding — that is browser-only). |
 
-**No `scenario` CRUD on this CLI.** The Android CLI does not register `scenario-add` / `scenario-update` / `scenario-delete` / `scenario-list` / `scenario-search` subcommands. The platform-agnostic `scenario-run` is still reachable from inside `run execute` via `await callTool('scenario-run', { name: '...' })`.
+**Full `scenario` surface on this CLI.** The Android CLI registers the scenario CRUD subcommands (`scenario-add` / `scenario-update` / `scenario-delete` / `scenario-list` / `scenario-search`) plus a direct `scenario-run` subcommand under the `default` group — e.g. `ironbee-android-devtools-cli default scenario-run --name <name>` (with `--args` / `--param key=value` / `--timeout-ms`). `scenario-run` is also reachable from inside `run execute` via `await callTool('scenario-run', { name: '...' })`. See the [scenario](./references/scenario.md) reference. Inside a scenario script only `callTool` is available (no `page` binding — that is browser-only).
 
 ## Connection model (one target per session)
 

@@ -1,6 +1,6 @@
 # CLI / Ref / Skill Check Plan (MCP Tool Flags)
 
-CLI flags are derived from MCP `inputSchema` keys via **camelCase → kebab-case** (e.g. `delayMs` → `--delay-ms`). Object/array params become a single `--param <json>`.
+CLI flags are derived from MCP `inputSchema` keys via **camelCase → kebab-case** (e.g. `delayMs` → `--delay-ms`). Object/record params become a single JSON-valued flag (`--metadata '{...}'`). Array params render as a **variadic** flag (`--flag <value...>`, repeated/space-separated tokens, no per-element JSON parsing) — so arrays of scalars work as repeated tokens, but arrays-of-objects (e.g. scenario-add `--params`) effectively cannot be set from the CLI and are declared via MCP. (Most ref tables below were written treating array flags as single JSON; that is a known simplification — the authoritative behavior is variadic. The scenario rows in §1 are documented correctly.)
 
 ---
 
@@ -54,14 +54,17 @@ CLI flags are derived from MCP `inputSchema` keys via **camelCase → kebab-case
 | **react** | get-element-for-component | `anchor-selector`, `anchor-x`, `anchor-y`, `component-name`, `match-strategy`, `file-name-hint`, `line-number`, `max-elements`, `only-visible`, `only-in-viewport`, `text-preview-max-length`, `max-matches` |
 | **figma** | compare-page-with-design | `figma-file-key`, `figma-node-id`, `selector`, `full-page`, `figma-scale`, `figma-format`, `weights` (object), `mssim-mode`, `max-dim`, `jpeg-quality` |
 | **run** | execute | `code`, `file`, `timeout-ms` |
-| **default** | scenario-add | `name`, `description`, `script`, `metadata` (object), `scope` |
-| **default** | scenario-update | `name`, `description`, `script`, `metadata` (object), `scope` |
+| **default** | scenario-add | `name`, `description`, `script`, `params` (array — declare via MCP, see note), `metadata` (object), `scope` |
+| **default** | scenario-update | `name`, `description`, `script`, `params` (array — declare via MCP, see note), `metadata` (object), `scope` |
 | **default** | scenario-delete | `name`, `scope` |
 | **default** | scenario-list | `scope`, `metadata-match` (object) |
 | **default** | scenario-search | `query`, `limit` (number), `metadata-match` (object) |
-| **MCP-only** | scenario-run | `name`, `timeout-ms`, `args` (object) (MCP fields) — NOT a direct CLI subcommand |
+| **default** | scenario-run | `name`, `args` (object), `param` (repeatable `--param key=value`, see note), `timeout-ms` |
 
-Scenarios are platform-agnostic shared tools — flat names like `scenario-add` (no `domain_` prefix), so the CLI exposes them under the auto-generated `default` group. They're available on the browser, node, and backend CLIs (NOT android/terminal, which omit the scenario CRUD subcommands). **`scenario-run` is registered in the daemon's tool registry only, not in `cliProvider.tools`** — to run a scenario from the CLI, invoke `run execute` and `await callTool('scenario-run', { name: '...' })` from inside the script.
+Scenarios are platform-agnostic shared tools — flat names like `scenario-add` (no `domain_` prefix), so the CLI exposes them under the auto-generated `default` group. **The full scenario surface (the CRUD set + `scenario-run`) is registered on ALL five platforms** (browser, node, backend, android, terminal). The **CRUD set** (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`) is added to every platform's `tools` array (each platform's `tools/index.ts` spreads `tools/scenario`). **`scenario-run`** is appended separately via `withSharedCliTools` (`src/cli/utils.ts`) because it is constructed with a `ToolRegistry` (so scripts can compose other scenarios) and thus is not in the platform `tools` arrays. Invoke any of them as `<binary> default <scenario-tool> [...]`.
+
+- **`params` (scenario-add / scenario-update) is declare-via-MCP in practice.** The field is an array of param objects (`name` + optional `description`/`type`/`default`/`example`/`required`); each declared param documents an `args` key, supplies a default, and is shallow-validated by `scenario-run`. Its auto-derived CLI flag `--params` is a **variadic string** flag (arrays render as `--params <value...>` with no per-element JSON parsing), so it cannot carry the object-array shape — declare `params` over MCP, or via `run execute` calling `scenario-add`. On update a provided `params` array replaces the stored one wholesale (shallow replace, like `metadata`); omit to keep.
+- **`param` (scenario-run) is the one explicitly-variadic `key=value` flag.** Repeatable `--param key=value`; each value is coerced to the matching declared param's `type` and merged over `args` (`param` overrides `args` per key). This is NOT a JSON-array flag — `--param origin=JFK --param count=3`, not `--param '[...]'`. Use it from the CLI to avoid hand-writing `--args` JSON.
 
 **`args` is MCP-only for `execute`.** The `execute` tool accepts an `args` object (exposed as the `args` binding), but the CLI `run execute` command registers only `--code`, `--file`, `--timeout-ms` — there is **no `--args` flag**. `scenario-run` forwards `args` when called via `callTool`. Do NOT document `--args` as a CLI flag on any platform's `run execute`.
 
@@ -86,7 +89,10 @@ Scenarios are platform-agnostic shared tools — flat names like `scenario-add` 
 | **debug** | get-logs | `type`, `search`, `timestamp`, `sequence-number`, `limit` (object) |
 | **debug** | resolve-source-location | `url`, `line`, `column` |
 | **run** | execute | `code`, `file`, `timeout-ms` |
-| **default** | scenario-{add,update,delete,list,search} | (see §1) — scenario-run is MCP-only, invoke via `run execute` |
+| **default** | scenario-{add,update,delete,list,search} | (see §1) |
+| **default** | scenario-run | `name`, `args` (object), `param` (repeatable `--param key=value`), `timeout-ms` |
+
+Note: the node CLI registers the **full scenario surface** (CRUD + `scenario-run`) — the CRUD tools via its `tools/index.ts` spreading `tools/scenario`, and `scenario-run` via `withSharedCliTools`. See §1 for the shared scenario flag tables.
 
 ---
 
@@ -142,13 +148,14 @@ Base request fields shared by `request_http`, `request_grpc`, `request_graphql`,
 | **o11y** | set-trace-context | `trace-id`, `trace-state` |
 | **o11y** | get-trace-context | (none) |
 | **run** | execute | `code`, `file`, `timeout-ms` |
-| **default** | scenario-{add,update,delete,list,search} | (see §1) — scenario-run is MCP-only, invoke via `run execute` |
+| **default** | scenario-{add,update,delete,list,search} | (see §1) |
+| **default** | scenario-run | `name`, `args` (object), `param` (repeatable `--param key=value`), `timeout-ms` |
 
 ---
 
 ## 4. Android tools: Tool → Allowed CLI flags
 
-Android (emulator) platform — binary `ironbee-android-devtools-cli`. Domains: `device`, `content`, `a11y`, `interaction`, `o11y`, `stub`, `sync`, `figma`. The Android CLI does **not** register `scenario-{add,update,delete,list,search}` subcommands (only `run execute` is shared, and `scenario-run` is reachable from inside `run execute`).
+Android (emulator) platform — binary `ironbee-android-devtools-cli`. Domains: `device`, `content`, `a11y`, `interaction`, `o11y`, `stub`, `sync`, `figma`. The Android CLI registers the shared `run execute` and the **full scenario surface** under the `default` group: the CRUD set `scenario-{add,update,delete,list,search}` (see §1) plus a direct `default scenario-run` subcommand (`name`, `args` object, `param` repeatable `--param key=value`, `timeout-ms`).
 
 | Category | Tool (CLI subcommand) | Allowed flags |
 |----------|------------------------|---------------|
@@ -187,6 +194,8 @@ Android (emulator) platform — binary `ironbee-android-devtools-cli`. Domains: 
 | **stub** | clear | `id` |
 | **sync** | wait-for-network-idle | `timeout-ms`, `idle-time-ms`, `idle-threshold-bytes`, `poll-interval-ms` |
 | **figma** | compare-screen-with-design | `figma-file-key`, `figma-node-id`, `ref`, `figma-scale`, `mssim-mode`, `threshold`, `refresh` |
+| **default** | scenario-{add,update,delete,list,search} | (see §1) |
+| **default** | scenario-run | `name`, `args` (object), `param` (repeatable `--param key=value`), `timeout-ms` |
 
 **Android-specific notes:**
 - `interaction scroll` on Android legitimately takes `--direction` (enum `up`/`down`/`left`/`right`) — this is the opposite of the **browser** `interaction scroll` (§5 forbids `--direction` there). The browser-scoped scroll rule does NOT apply to Android.
@@ -200,7 +209,7 @@ Android (emulator) platform — binary `ironbee-android-devtools-cli`. Domains: 
 
 ## 5. Terminal tools: Tool → Allowed CLI flags
 
-Terminal platform — binary `ironbee-terminal-devtools-cli`. Domains: `pty`, `interaction`, `content`, `sync`. Drives PTY-backed panes (interactive CLIs/REPLs/TUIs). The terminal CLI does **not** register `scenario-{add,update,delete,list,search}` subcommands (only `run execute` is shared, and `scenario-run` is reachable from inside `run execute`).
+Terminal platform — binary `ironbee-terminal-devtools-cli`. Domains: `pty`, `interaction`, `content`, `sync`. Drives PTY-backed panes (interactive CLIs/REPLs/TUIs). The terminal CLI registers the shared `run execute` and the **full scenario surface** under the `default` group: the CRUD set `scenario-{add,update,delete,list,search}` (see §1) plus a direct `default scenario-run` subcommand (`name`, `args` object, `param` repeatable `--param key=value`, `timeout-ms`).
 
 | Category | Tool (CLI subcommand) | Allowed flags |
 |----------|------------------------|---------------|
@@ -217,6 +226,8 @@ Terminal platform — binary `ironbee-terminal-devtools-cli`. Domains: `pty`, `i
 | **sync** | wait-for | `pane-id`, `pattern`, `target`, `since`, `timeout-ms` |
 | **sync** | wait-for-idle | `pane-id`, `idle-ms`, `timeout-ms` |
 | **run** | execute | `code`, `file`, `timeout-ms` |
+| **default** | scenario-{add,update,delete,list,search} | (see §1) |
+| **default** | scenario-run | `name`, `args` (object), `param` (repeatable `--param key=value`), `timeout-ms` |
 
 **Terminal-specific notes:**
 - `pty start` / `pty run` take `--args` (array) and `--env` (object) as **single JSON-valued flags** — do NOT split (`--args '["-l"]'`, `--env '{"CI":"1"}'`).
@@ -240,7 +251,9 @@ Terminal platform — binary `ironbee-terminal-devtools-cli`. Domains: `pty`, `i
 - backend cookies / default headers / metadata: do NOT pass `--cookies` / `--headers` / `--metadata` as repeated KV flags — they are single JSON params
 - legacy CLI binary names: do NOT use `browser-devtools-cli`, `node-devtools-cli`, `backend-devtools-cli`, `android-devtools-cli`, `terminal-devtools-cli`, or `browser-devtools-mcp` — the binaries are `ironbee-browser-devtools-cli` (alias `ironbee-devtools-cli`), `ironbee-node-devtools-cli`, `ironbee-backend-devtools-cli`, `ironbee-android-devtools-cli`, `ironbee-terminal-devtools-cli`
 - terminal: do NOT split `--args` / `--env` (pty start/run) or `--keys` (interaction send-keys) into multiple flags — each is a single JSON array/object param. Do NOT use `--no-literal` or `--no-strip-ansi` on `interaction send-keys` / `content capture` (those fields are `.default(false)`, switch-only); `pty run --no-strip-ansi` IS valid (that field is `.default(true)`).
-- `default scenario-run`: this CLI subcommand does NOT exist (`scenario-run` is registered in the daemon's tool registry only). To run a scenario from CLI, use `run execute --code "await callTool('scenario-run', { name: '...' })"`
+- scenario-run `--param`: do NOT pass it as a JSON array (`--param '[...]'`) or with comma-joined pairs. It is a **repeatable** `key=value` flag — `--param origin=JFK --param count=3`. A malformed pair (no `=`) or a value that fails coercion to the declared param's type rejects the run.
+- scenario-add / scenario-update `--params`: do NOT document a JSON `--params '[...]'` CLI invocation — the auto-derived flag is a variadic string and cannot carry the object-array shape. Declare `params` over MCP (or via `run execute` calling `scenario-add`).
+- scenario-run has **no `--scope` flag** (it resolves project-first, then global automatically); do NOT add one. The CRUD scenario tools take `--scope`, but `scenario-run` does not.
 - `--no-<flag>` for backend boolean fields whose Zod schema is `z.boolean().optional()` without `.default(true)` (e.g. `follow-redirects`, `use-cookie-jar`, `use-default-headers`, `use-default-metadata`, `include-control-frames`, `drain`, `allow-writes`, `allow-auto-commit`, `expect-stream`, `new-trace-id`, `replace`, `include-expired`, `sort-by-timestamp`, `writable`, `parse-json`): only `--<flag>` is registered as a switch. To send `false`, call via MCP / `run execute` instead.
 - `--no-<flag>` for android boolean fields (none use `.default(true)`): `headless`, `include-base64`, `append`, `parse-json`, `refresh`, `drain`, `include-headers`, `include-bodies` are switches only — to send `false`, call via MCP / `run execute`. Do NOT split android `o11y log` filters (`--json-filter` / `--coalesce` / `--select` are single object/array params), and do NOT split android `stub` object flags (`--headers` / `--set-headers`).
 
@@ -263,10 +276,14 @@ Terminal platform — binary `ironbee-terminal-devtools-cli`. Domains: `pty`, `i
 | ironbee-browser-devtools-cli/references/execute.md | execute |
 | ironbee-browser-devtools-cli/references/scenario.md | scenario-add, scenario-update, scenario-delete, scenario-list, scenario-search, scenario-run |
 | ironbee-node-devtools-cli/references/debug.md | connect, disconnect, status, put-tracepoint, put-logpoint, put-exceptionpoint, get-probe-snapshots, clear-probe-snapshots, list-probes, remove-probe, clear-probes, add-watch, get-logs, resolve-source-location |
+| ironbee-node-devtools-cli/references/scenario.md | scenario-add, scenario-update, scenario-delete, scenario-list, scenario-search, scenario-run |
+| ironbee-node-devtools-cli/references/execute.md | execute |
 | ironbee-backend-devtools-cli/references/request.md | http, grpc, graphql, replay, websocket-open, websocket-send, websocket-receive, websocket-close, websocket-list, set-default-headers, clear-default-headers, list-default-headers, set-default-metadata, clear-default-metadata, list-default-metadata, set-cookies, list-cookies, clear-cookies |
 | ironbee-backend-devtools-cli/references/log.md | register-source, unregister-source, list-sources, check-source, read, read-multi, follow, get-followed, stop-follow |
 | ironbee-backend-devtools-cli/references/db.md | connect, disconnect, list-connections, list-tables, describe-table, query, snapshot, diff, watch-changes, get-changes, transaction-begin, transaction-commit, transaction-rollback, seed, run-script |
 | ironbee-backend-devtools-cli/references/o11y.md | new-trace-id, set-trace-context, get-trace-context |
+| ironbee-backend-devtools-cli/references/scenario.md | scenario-add, scenario-update, scenario-delete, scenario-list, scenario-search, scenario-run |
+| ironbee-backend-devtools-cli/references/execute.md | execute |
 | ironbee-android-devtools-cli/references/device.md | connect, disconnect, status, list-targets, launch-app, terminate-app, set-orientation |
 | ironbee-android-devtools-cli/references/content.md | take-screenshot, start-recording, stop-recording |
 | ironbee-android-devtools-cli/references/a11y.md | take-ui-snapshot, find-element |
@@ -275,10 +292,14 @@ Terminal platform — binary `ironbee-terminal-devtools-cli`. Domains: `pty`, `i
 | ironbee-android-devtools-cli/references/stub.md | mock-http-response, intercept-http-request, list, clear |
 | ironbee-android-devtools-cli/references/sync.md | wait-for-network-idle |
 | ironbee-android-devtools-cli/references/figma.md | compare-screen-with-design |
+| ironbee-android-devtools-cli/references/scenario.md | scenario-add, scenario-update, scenario-delete, scenario-list, scenario-search, scenario-run |
+| ironbee-android-devtools-cli/references/execute.md | execute |
 | ironbee-terminal-devtools-cli/references/pty.md | start, stop, run, signal, resize, list |
 | ironbee-terminal-devtools-cli/references/interaction.md | send-keys, send-text |
 | ironbee-terminal-devtools-cli/references/content.md | capture, get-cursor |
 | ironbee-terminal-devtools-cli/references/sync.md | wait-for, wait-for-idle |
+| ironbee-terminal-devtools-cli/references/scenario.md | scenario-add, scenario-update, scenario-delete, scenario-list, scenario-search, scenario-run |
+| ironbee-terminal-devtools-cli/references/execute.md | execute |
 
 ---
 
@@ -290,7 +311,7 @@ Scope: all files under `skills/` (refs + SKILL.md), **excluding** this file (CHE
    - Patterns: `--figma-url`, `--mssim-weight`, `--image-weight`, `--text-weight`, `--limit-count`, `--limit-from`, `--full-page true`, `--full-page false`, `scroll.*--direction`, `scroll.*--amount`, `--snapshot-interactive-only`, `--snapshot-cursor-interactive`, `--status-min`, `--status-max`, legacy binary names (`browser-devtools-cli`, `node-devtools-cli`, `backend-devtools-cli`, `android-devtools-cli`, `browser-devtools-mcp`) without `ironbee-` prefix.
    - For scroll, only the **browser** `interaction scroll` tool is forbidden `--direction`/`--amount`; navigation `go-back-or-forward --direction` is allowed, and the **android** `interaction scroll` legitimately uses `--direction` (exclude `ironbee-android-devtools-cli/` from the scroll grep, or whitelist its `--direction up|down|left|right`).
 2. **§7 vs refs:** Each ref path in §7 must exist under `skills/`. Each ref's content (sections/headings) must cover the tools listed in §7 for that ref (no tool in §7 missing from the ref, no ref file missing from §7).
-3. **Ref argument tables:** In each ref under `ironbee-browser-devtools-cli/references/`, `ironbee-node-devtools-cli/references/`, `ironbee-backend-devtools-cli/references/`, `ironbee-android-devtools-cli/references/`, and `ironbee-terminal-devtools-cli/references/`, every `| \`--...\` |` must be an allowed flag for the tool(s) that ref documents. Object/array params (limit, weights, margin, response, modifications, headers, set-headers, query, body, metadata, metadata-match, request, client-messages, proto-source, source, overrides, subprotocols, header-names, metadata-names, cookies, names, json-filter, coalesce, select, sources, params, rows, persisted-query, data, args, env, keys, and any other object/array in §1–§5) must be a single `--param`, not split (e.g. no --limit-count, no --limit-from).
+3. **Ref argument tables:** In each ref under `ironbee-browser-devtools-cli/references/`, `ironbee-node-devtools-cli/references/`, `ironbee-backend-devtools-cli/references/`, `ironbee-android-devtools-cli/references/`, and `ironbee-terminal-devtools-cli/references/`, every `| \`--...\` |` must be an allowed flag for the tool(s) that ref documents. Object/array params (limit, weights, margin, response, modifications, headers, set-headers, query, body, metadata, metadata-match, request, client-messages, proto-source, source, overrides, subprotocols, header-names, metadata-names, cookies, names, json-filter, coalesce, select, sources, params, rows, persisted-query, data, args, env, keys, and any other object/array in §1–§5) must be a single `--param`, not split (e.g. no --limit-count, no --limit-from). **Exception:** `scenario-run --param` is intentionally a repeatable `key=value` flag (`--param origin=JFK --param count=3`), and `scenario-add`/`scenario-update --params` is a variadic-string flag documented as declare-via-MCP — neither is the "single JSON" form, so do not flag their documented usage (see §1 scenario notes).
 4. **Skill examples:** Every `ironbee-browser-devtools-cli` / `ironbee-node-devtools-cli` / `ironbee-backend-devtools-cli` / `ironbee-android-devtools-cli` / `ironbee-terminal-devtools-cli` command in SKILL.md files must use only allowed flags; booleans as flag only (e.g. `--full-page` not `--full-page true`). Object params in examples must use single `--param` with JSON (e.g. `--limit '{"count":10,"from":"end"}'`, `--keys '["ls","Enter"]'`).
 5. **Run 3 full passes;** if any pass finds an issue, fix and re-run from step 1.
 

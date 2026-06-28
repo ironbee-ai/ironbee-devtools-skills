@@ -72,8 +72,8 @@ ironbee-backend-devtools-cli --json --quiet --session-id "verify-session" <comma
 | log | File / Docker / Kubernetes log capture: read, follow, multi-source, filtering, JSON parsing, coalescing | [log](./references/log.md) |
 | db | Postgres / MySQL / SQLite verification: query, snapshot/diff, watch-changes, transactions, seed, run-script | [db](./references/db.md) |
 | o11y | Session-pinned W3C trace context (`traceparent` auto-injection) | [o11y](./references/o11y.md) |
-| scenario | Reusable JS scripts (add, update, delete, list, search, run) — see browser CLI [scenario](../ironbee-browser-devtools-cli/references/scenario.md) reference; identical surface |
-| execute | Batch JavaScript execution (run execute; CLI and MCP) — see browser CLI [execute](../ironbee-browser-devtools-cli/references/execute.md) reference. **Note:** the `page` binding is browser-only; on backend only `callTool` is available inside the VM. |
+| scenario | Reusable JS scripts (add, update, delete, list, search, run; `scenario-run` is a direct subcommand, optional typed `params` contract) — see the [scenario](./references/scenario.md) reference; identical surface |
+| execute | Batch JavaScript execution (run execute; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** the `page` binding is browser-only; on backend only `callTool` is available inside the VM. |
 
 ## Key concepts
 

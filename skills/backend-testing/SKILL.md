@@ -228,4 +228,4 @@ ironbee-backend-devtools-cli $SESSION db transaction-rollback --connection test
 6. **Pin host-scoped default headers** (`request set-default-headers`) for auth tokens instead of passing `--headers` on every call.
 7. **Set up log followers BEFORE the request** so the buffer captures lines emitted during the call. `log get-followed` and `db get-changes` drain by default; passing `--drain` is a no-op but harmless. To peek without clearing, call via MCP / `run execute` with `drain: false`.
 8. **Snapshot just the affected rows** with a tight `--where` clause — full-table snapshots are slow and noisy in the diff.
-9. **Compose flows in a scenario** when you'll reuse them — see [scenario reference](../ironbee-browser-devtools-cli/references/scenario.md). Scenarios are platform-agnostic and work on the backend CLI too.
+9. **Compose flows in a scenario** when you'll reuse them — see [scenario reference](../ironbee-backend-devtools-cli/references/scenario.md). Scenarios are platform-agnostic and work on the backend CLI too.
