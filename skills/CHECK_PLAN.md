@@ -68,6 +68,8 @@ Scenarios are platform-agnostic shared tools — flat names like `scenario-add` 
 
 **`args` is MCP-only for `execute`.** The `execute` tool accepts an `args` object (exposed as the `args` binding), but the CLI `run execute` command registers only `--code`, `--file`, `--timeout-ms` — there is **no `--args` flag**. `scenario-run` forwards `args` when called via `callTool`. Do NOT document `--args` as a CLI flag on any platform's `run execute`.
 
+**The three `o11y` trace tools (`new-trace-id`, `get-trace-context`, `set-trace-context`) are platform-agnostic shared tools** — like `execute` / `scenario`, they live in upstream `src/tools/o11y/` and are registered centrally (mcp-server / daemon-server / the CLI via `withSharedCliTools`), gated by `PlatformInfo.isTraceSupported` (browser / backend / android = true; **node / terminal = false**) **plus** the `o11y` domain filter. So they ARE CLI subcommands on the three trace-supporting platforms (§1 / §3 / §4) and absent on node (§2) / terminal (§5); their CLI flags (`--trace-id`, `--trace-state`; none for get/new) are **identical** across the three platforms. Output schemas are unified: `new-trace-id` → `{ traceId }`; `get-trace-context` / `set-trace-context` → `{ traceId?, traceState? }` (each present only when pinned — **no `pinned` flag, no `cleared` map**; `set` returns the post-set pin read back). Compose (MCP-only meta-platform, no CLI binary) gates on the OR of its sub-platforms — out of scope for these CLI skills.
+
 ---
 
 ## 2. Node tools: Tool → Allowed CLI flags
