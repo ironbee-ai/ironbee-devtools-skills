@@ -1,6 +1,6 @@
 ---
 name: ironbee-node-devtools-cli
-description: CLI for debugging Node.js backend processes with non-blocking inspection. Use when the user needs to connect to Node.js processes (by PID, name, Docker, or port), set tracepoints/logpoints/exceptionpoints, capture call stacks and local variables, inspect console logs, or run reusable scenarios. Requires daemon; connect before other debug commands.
+description: CLI for debugging Node.js backend processes with non-blocking inspection. Use when the user needs to connect to Node.js processes (by PID, name, Docker, or port), set tracepoints/logpoints/exceptionpoints, capture call stacks and local variables, inspect console logs, capture the process's outbound HTTP requests (egress) with W3C trace-context injection, or run reusable scenarios. Requires daemon; connect before other debug commands.
 allowed-tools: Bash(ironbee-node-devtools-cli:*)
 ---
 
@@ -68,6 +68,7 @@ ironbee-node-devtools-cli --json --quiet --session-id "debug-session" <command>
 | Domain | Description | Reference |
 |--------|-------------|-----------|
 | debug | Connection, tracepoints, logpoints, exceptionpoints, watch, snapshots | [debug](./references/debug.md) |
+| o11y | Outbound HTTP capture (get/clear-http-requests; in-process agent, proxy-free) + W3C trace context (new-trace-id, set/get-trace-context; `traceparent` injected on egress) | [o11y](./references/o11y.md) |
 | scenario | Reusable JS scripts (add, update, delete, list, search, run; `scenario-run` is a direct subcommand, optional typed `params` contract) — full surface registered on the node CLI; see the [scenario](./references/scenario.md) reference. **Note:** the `page` binding is browser-only; inside a node scenario script only `callTool` is available. |
 | execute | Batch JavaScript execution (run execute; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** the `page` binding is browser-only; on node only `callTool` is available inside the VM. |
 
@@ -167,6 +168,22 @@ ironbee-node-devtools-cli $SESSION debug put-exceptionpoint --state uncaught
 # Trigger error in app
 # Check snapshots
 ironbee-node-devtools-cli $SESSION --json debug get-probe-snapshots --types exceptionpoint
+```
+
+### Outbound HTTP Capture (egress)
+
+```bash
+SESSION="--session-id egress-debug"
+
+# Connect, then start capture (first call installs the in-process agent — forward-looking)
+ironbee-node-devtools-cli $SESSION debug connect --process-name "server.js"
+ironbee-node-devtools-cli $SESSION --json o11y get-http-requests
+
+# Trigger the code path, then read what the process called downstream
+ironbee-node-devtools-cli $SESSION --json o11y get-http-requests --url-pattern "*/api/*" --include-headers
+
+# Pin a trace id — the agent injects it as traceparent on every hooked outbound request
+ironbee-node-devtools-cli $SESSION --json o11y new-trace-id
 ```
 
 ### Batch with execute

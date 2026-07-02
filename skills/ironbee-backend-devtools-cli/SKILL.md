@@ -22,7 +22,7 @@ npm install -g @ironbee-ai/devtools
 
 ## Port note
 
-All IronBee DevTools CLIs (`ironbee-devtools-cli` (browser), `ironbee-node-devtools-cli`, `ironbee-backend-devtools-cli`, and `ironbee-android-devtools-cli`) default to daemon port `2020`. If you run more than one daemon at a time, give the backend daemon its own port (browser 2020, node 2021, backend 2022, android 2023 by convention):
+All IronBee DevTools CLIs default to daemon port `2020`. If you run more than one daemon at a time, give the backend daemon its own port (browser 2020, node 2021, backend 2022, android 2023, terminal 2024, python 2025 by convention):
 
 ```bash
 PLATFORM=backend ironbee-backend-devtools-cli daemon start --port 2022

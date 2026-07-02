@@ -1,12 +1,12 @@
 ---
 name: observability
-description: Monitor and debug web and Node.js applications using OpenTelemetry, console logs, network requests, and distributed tracing. Use when the user asks about distributed tracing, correlating frontend/backend requests, OpenTelemetry, Jaeger, or monitoring application behavior.
-allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-node-devtools-cli:*)
+description: Monitor and debug web, Node.js, and Python applications using OpenTelemetry, console logs, network requests, outbound (egress) HTTP capture, and distributed tracing. Use when the user asks about distributed tracing, correlating frontend/backend requests, seeing which downstream services a backend process calls, OpenTelemetry, Jaeger, or monitoring application behavior.
+allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-node-devtools-cli:*), Bash(ironbee-python-devtools-cli:*)
 ---
 
 # Observability Skill
 
-Monitor and debug web and Node.js applications using OpenTelemetry, console logs, network requests, and distributed tracing.
+Monitor and debug web, Node.js, and Python applications using OpenTelemetry, console logs, network requests, outbound (egress) HTTP capture, and distributed tracing.
 
 ## When to Use
 
@@ -15,6 +15,7 @@ This skill activates when:
 - User wants to correlate frontend and backend requests
 - User mentions OpenTelemetry, Jaeger, Zipkin, or tracing
 - User needs to debug request flow across services
+- User wants to see which downstream services a Node.js/Python process calls (egress)
 - User wants to monitor application behavior
 
 ## Capabilities
@@ -93,6 +94,26 @@ ironbee-node-devtools-cli --session-id backend debug put-tracepoint \
   --url-pattern "routes/api.ts" \
   --line-number 25
 ```
+
+### Egress Capture and Trace Injection (node / python)
+
+The node and python CLIs capture the **outbound** HTTP requests the connected process makes (its egress) via an in-process agent — no proxy, no CA — and inject the session-pinned trace id as `traceparent` on every hooked outbound request. Capture is forward-looking (first call installs the agent) and requires `debug connect` first.
+
+```bash
+# Node.js process egress
+ironbee-node-devtools-cli --session-id backend debug connect --process-name "server.js"
+ironbee-node-devtools-cli --session-id backend --json o11y new-trace-id          # pin + inject on egress
+ironbee-node-devtools-cli --session-id backend --json o11y get-http-requests     # start capture
+# ... trigger the flow ...
+ironbee-node-devtools-cli --session-id backend --json o11y get-http-requests --url-pattern "*/api/*" --include-headers
+
+# Python process egress (same surface; requires debugpy in the target)
+ironbee-python-devtools-cli --session-id pyapp debug connect --host 127.0.0.1 --debugpy-port 5678
+ironbee-python-devtools-cli --session-id pyapp --json o11y new-trace-id
+ironbee-python-devtools-cli --session-id pyapp --json o11y get-http-requests
+```
+
+This closes the loop end-to-end: pin one trace id in the browser session (frontend → backend requests) AND in the backend process (backend → downstream egress), then search your observability platform by that id.
 
 ## Debugging Workflow
 

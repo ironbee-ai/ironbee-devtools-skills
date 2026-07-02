@@ -206,7 +206,7 @@ ironbee-browser-devtools-cli run execute --file ./scripts/login-flow.js
 
 ### Scenarios (reusable JS)
 
-The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (CRUD + `scenario-run`) is registered on **all five platform CLIs** (browser, node, backend, android, terminal). A scenario can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
+The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (CRUD + `scenario-run`) is registered on **all six platform CLIs** (browser, node, python, backend, android, terminal). A scenario can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
 
 ```bash
 # Register a scenario at the project scope

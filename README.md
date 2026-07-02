@@ -1,6 +1,6 @@
 # IronBee DevTools Skills
 
-Skills for [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools) — AI agent skills for browser automation, Node.js debugging, backend service verification (HTTP/gRPC/GraphQL/WS + log capture + database), Android emulator testing, and driving interactive terminal programs (CLIs/REPLs/TUIs over a PTY).
+Skills for [IronBee DevTools](https://github.com/ironbee-ai/ironbee-devtools) — AI agent skills for browser automation, Node.js debugging, Python debugging (debugpy/DAP), backend service verification (HTTP/gRPC/GraphQL/WS + log capture + database), Android emulator testing, and driving interactive terminal programs (CLIs/REPLs/TUIs over a PTY).
 
 ## Installation
 
@@ -23,7 +23,8 @@ npm install -g @ironbee-ai/devtools
 | Skill | Description |
 |-------|-------------|
 | [ironbee-browser-devtools-cli](skills/ironbee-browser-devtools-cli/SKILL.md) | Browser platform CLI (Playwright-based; navigation, content, interaction, a11y, o11y, debug, stub, sync, react, figma, scenario, execute) |
-| [ironbee-node-devtools-cli](skills/ironbee-node-devtools-cli/SKILL.md) | Node.js platform CLI (Inspector-protocol debugging: tracepoints, logpoints, exceptionpoints, watches) |
+| [ironbee-node-devtools-cli](skills/ironbee-node-devtools-cli/SKILL.md) | Node.js platform CLI (Inspector-protocol debugging: tracepoints, logpoints, exceptionpoints, watches; outbound HTTP capture + trace injection) |
+| [ironbee-python-devtools-cli](skills/ironbee-python-devtools-cli/SKILL.md) | Python platform CLI (debugpy/DAP debugging: tracepoints, logpoints, exceptionpoints, watches, thread dump; outbound HTTP capture + trace injection) |
 | [ironbee-backend-devtools-cli](skills/ironbee-backend-devtools-cli/SKILL.md) | Backend platform CLI (HTTP/gRPC/GraphQL/WS request, log capture, Postgres/MySQL/SQLite verification) |
 | [ironbee-android-devtools-cli](skills/ironbee-android-devtools-cli/SKILL.md) | Android emulator CLI (adb-driven; device, content, a11y UI tree, interaction, o11y logcat + in-process HTTP capture + trace context, stub mocking, sync, figma) |
 | [ironbee-terminal-devtools-cli](skills/ironbee-terminal-devtools-cli/SKILL.md) | Terminal platform CLI (PTY-driven interactive CLIs/REPLs/TUIs: pty lifecycle, send keys/text, capture stream/screen, wait-for sync) |
@@ -44,6 +45,11 @@ npm install -g @ironbee-ai/devtools
 
 **ironbee-node-devtools-cli References:**
 - [debug](skills/ironbee-node-devtools-cli/references/debug.md) - Connection, tracepoints, logpoints, exceptionpoints, snapshots
+- [o11y](skills/ironbee-node-devtools-cli/references/o11y.md) - Outbound HTTP capture (egress) + W3C trace context injection
+
+**ironbee-python-devtools-cli References:**
+- [debug](skills/ironbee-python-devtools-cli/references/debug.md) - Connection (debugpy), tracepoints, logpoints, exceptionpoints, snapshots, thread dump
+- [o11y](skills/ironbee-python-devtools-cli/references/o11y.md) - Outbound HTTP capture (egress) + W3C trace context injection
 
 **ironbee-backend-devtools-cli References:**
 - [request](skills/ironbee-backend-devtools-cli/references/request.md) - HTTP / gRPC / GraphQL / WebSocket + cookies + default headers/metadata + curl/HAR replay
@@ -73,13 +79,13 @@ npm install -g @ironbee-ai/devtools
 |-------|-------------|
 | [browser-testing](skills/browser-testing/SKILL.md) | Browser automation, interaction, and form testing |
 | [backend-testing](skills/backend-testing/SKILL.md) | Backend API testing (HTTP/gRPC/GraphQL/WS) with correlated log + db verification |
-| [debugging](skills/debugging/SKILL.md) | Console, network, tracepoints, logpoints, and exception monitoring |
+| [debugging](skills/debugging/SKILL.md) | Console, network, tracepoints, logpoints, and exception monitoring (browser, Node.js, Python) |
 | [visual-testing](skills/visual-testing/SKILL.md) | Screenshots, responsive testing, and Figma comparison |
 | [performance-audit](skills/performance-audit/SKILL.md) | Web Vitals and performance analysis |
 | [accessibility-audit](skills/accessibility-audit/SKILL.md) | WCAG compliance and ARIA validation |
 | [api-testing](skills/api-testing/SKILL.md) | Browser-side API mocking and request interception (see `backend-testing` for server-side API testing) |
 | [react-debugging](skills/react-debugging/SKILL.md) | React component inspection |
-| [observability](skills/observability/SKILL.md) | Distributed tracing and monitoring |
+| [observability](skills/observability/SKILL.md) | Distributed tracing, monitoring, and backend egress capture (Node.js/Python) |
 | [mobile-testing](skills/mobile-testing/SKILL.md) | Android emulator app testing (connect, drive UI, read UI tree, capture logcat + HTTP traffic, mock/intercept, verify) |
 | [terminal-testing](skills/terminal-testing/SKILL.md) | Drive interactive terminal programs over a PTY (shells, REPLs, TUIs): spawn, send keys/text, wait-for output, capture stream/screen, verify |
 
@@ -98,6 +104,11 @@ ironbee-browser-devtools-cli content get-as-text
 PLATFORM=node ironbee-node-devtools-cli daemon start --port 2021
 ironbee-node-devtools-cli --port 2021 debug connect --pid 12345
 ironbee-node-devtools-cli --port 2021 debug put-tracepoint --url-pattern "server.js" --line-number 42
+
+# Python debugging (requires PLATFORM=python daemon and debugpy in the target; use --port 2025 if other daemons are running)
+PLATFORM=python ironbee-python-devtools-cli daemon start --port 2025
+ironbee-python-devtools-cli --port 2025 debug connect --host 127.0.0.1 --debugpy-port 5678
+ironbee-python-devtools-cli --port 2025 debug put-tracepoint --file "app.py" --line 42
 
 # Backend service verification (use --port 2022 if other daemons are running)
 PLATFORM=backend ironbee-backend-devtools-cli daemon start --port 2022

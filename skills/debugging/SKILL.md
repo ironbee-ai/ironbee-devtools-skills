@@ -1,23 +1,24 @@
 ---
 name: debugging
-description: Debug web and Node.js applications using console inspection, network analysis, and non-blocking code debugging. Use when the user reports bugs, wants to debug JavaScript (browser or backend), inspect network requests, troubleshoot page/API issues, trace function calls, or monitor exceptions.
-allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-node-devtools-cli:*)
+description: Debug web, Node.js, and Python applications using console inspection, network analysis, and non-blocking code debugging. Use when the user reports bugs, wants to debug JavaScript (browser or backend) or a running Python process, inspect network requests, troubleshoot page/API issues, trace function calls, monitor exceptions, or diagnose Python deadlocks/hung threads.
+allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-node-devtools-cli:*), Bash(ironbee-python-devtools-cli:*)
 ---
 
 # Debugging Skill
 
-Debug web applications and Node.js backends using console inspection, network analysis, and non-blocking code debugging with tracepoints, logpoints, and exception monitoring.
+Debug web applications, Node.js backends, and running Python processes using console inspection, network analysis, and non-blocking code debugging with tracepoints, logpoints, and exception monitoring.
 
 ## When to Use
 
 This skill activates when:
 - User reports a bug or error on a web page or backend
-- User asks to debug JavaScript (frontend or Node.js)
+- User asks to debug JavaScript (frontend or Node.js) or Python (a running process)
 - User wants to inspect API calls or network requests
 - User needs to troubleshoot page loading or API handler issues
 - User mentions console errors or warnings
 - User wants to debug without breakpoints
 - User needs to trace function calls or monitor variables
+- User needs to diagnose a Python deadlock, GIL contention, or hung threads
 
 ## Capabilities
 
@@ -107,6 +108,35 @@ ironbee-node-devtools-cli debug disconnect
 
 `urlPattern` in Node context matches **script file paths** (e.g., `server.js`, `routes/users.ts`). See [ironbee-node-devtools-cli](../ironbee-node-devtools-cli/SKILL.md) skill for full reference.
 
+### Python Backend Debugging (ironbee-python-devtools-cli)
+
+For debugging a running Python process (API server, worker, script) via debugpy — the target's Python env must have `debugpy` installed:
+
+```bash
+# 1. Connect (already-listening debugpy, PID injection, or process name)
+ironbee-python-devtools-cli --session-id py-debug debug connect --host 127.0.0.1 --debugpy-port 5678
+ironbee-python-devtools-cli --session-id py-debug debug connect --pid 12345
+ironbee-python-devtools-cli --session-id py-debug debug connect --process-name "app.py"
+
+# 2. Tracepoint on a handler (python probes use --file/--line, not --url-pattern/--line-number)
+ironbee-python-devtools-cli --session-id py-debug debug put-tracepoint --file "routes/users.py" --line 25
+
+# 3. Exception monitoring
+ironbee-python-devtools-cli --session-id py-debug debug put-exceptionpoint --state uncaught
+
+# 4. Process stdout/stderr logs
+ironbee-python-devtools-cli --session-id py-debug --json debug get-logs --type error
+
+# 5. Deadlock / hung-thread diagnosis: snapshot EVERY thread's stack at once
+ironbee-python-devtools-cli --session-id py-debug --json debug dump-threads --include-locals
+
+# 6. Retrieve snapshots, then clean up
+ironbee-python-devtools-cli --session-id py-debug --json debug get-probe-snapshots
+ironbee-python-devtools-cli --session-id py-debug debug disconnect
+```
+
+See [ironbee-python-devtools-cli](../ironbee-python-devtools-cli/SKILL.md) skill for full reference.
+
 ### Error Investigation
 ```bash
 ironbee-browser-devtools-cli content take-screenshot --name "error-state"
@@ -183,14 +213,15 @@ ironbee-browser-devtools-cli session delete debug-session
 
 | Probe | Purpose | Output | CLI |
 |-------|---------|--------|-----|
-| Tracepoint | Function calls | Stack, locals, watches | ironbee-browser-devtools-cli, ironbee-node-devtools-cli |
-| Logpoint | Expression values | Evaluated result | both |
-| Exceptionpoint | Error catching | Error, stack trace | both |
+| Tracepoint | Function calls | Stack, locals, watches | ironbee-browser-devtools-cli, ironbee-node-devtools-cli, ironbee-python-devtools-cli |
+| Logpoint | Expression values | Evaluated result | all three |
+| Exceptionpoint | Error catching | Error, stack trace | all three |
 | Watch | Per-tracepoint expressions | watchResults in snapshot | list/remove via list-probes, remove-probe, clear-probes |
+| Thread dump | Deadlock / GIL / hung-thread diagnosis | Every thread's stack | ironbee-python-devtools-cli only (`debug dump-threads`) |
 
 ## Best Practices
 
-1. **Choose the right CLI**: Use `ironbee-browser-devtools-cli` for frontend/page debugging; use `ironbee-node-devtools-cli` for Node.js backend/API debugging
+1. **Choose the right CLI**: Use `ironbee-browser-devtools-cli` for frontend/page debugging; use `ironbee-node-devtools-cli` for Node.js backend/API debugging; use `ironbee-python-devtools-cli` for running Python processes (probes take `--file`/`--line` there, and the target needs `debugpy` installed)
 2. **Always check console for errors first**
 3. **Filter network requests** to relevant endpoints
 4. **Take screenshots** before and after actions (browser)

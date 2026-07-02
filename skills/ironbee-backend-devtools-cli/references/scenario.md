@@ -1,6 +1,6 @@
 # Scenario Tools
 
-Reusable JavaScript scripts stored on disk and runnable by name. They share the same VM sandbox as the [`execute`](./execute.md) tool — only `callTool(...)` is available inside a scenario's script (no `page` binding — that is browser-only). Scenarios are **platform-agnostic**: the **full scenario surface (all six tools) is registered on all five platforms** (browser, node, backend, android, terminal) and available from any MCP client.
+Reusable JavaScript scripts stored on disk and runnable by name. They share the same VM sandbox as the [`execute`](./execute.md) tool — only `callTool(...)` is available inside a scenario's script (no `page` binding — that is browser-only). Scenarios are **platform-agnostic**: the **full scenario surface (all six tools) is registered on all six platforms** (browser, node, python, backend, android, terminal) and available from any MCP client.
 
 - **CRUD** (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`): each platform's `tools/index.ts` spreads the shared `tools/scenario`.
 - **`scenario-run`**: appended to every platform's CLI tools separately via `withSharedCliTools` (it carries a `ToolRegistry` so scripts can compose other scenarios).
@@ -29,7 +29,7 @@ ironbee-backend-devtools-cli default <scenario-tool> [options]
 ironbee-backend-devtools-cli default scenario-run --name login-flow
 ```
 
-The five **CRUD** subcommands (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`) are registered on **every platform's CLI** (browser, node, backend, android, terminal), so the examples below work the same regardless of which `ironbee-*-devtools-cli` binary you call. Note that scenario *scripts* still run in each platform's own sandbox — the `page` binding is browser-only; on node/backend/android/terminal only `callTool` is available inside the script.
+The five **CRUD** subcommands (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`) are registered on **every platform's CLI** (browser, node, python, backend, android, terminal), so the examples below work the same regardless of which `ironbee-*-devtools-cli` binary you call. Note that scenario *scripts* still run in each platform's own sandbox — the `page` binding is browser-only; on node/python/backend/android/terminal only `callTool` is available inside the script.
 
 From an MCP client, all six tools are available directly under the flat names: `scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-run`.
 
