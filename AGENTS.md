@@ -51,6 +51,8 @@ skills/
       figma.md                       # compare-page-with-design
       scenario.md                    # scenario-{add,update,delete,list,search,run} — flat names, default domain (CANONICAL source; copied per-platform)
       execute.md                     # run execute (special-cased CLI command) (CANONICAL source; copied per-platform)
+      jira.md                        # jira_{get-issue,search-issues,list-transitions,download-attachment,add-comment,attach-file,create-issue,update-issue,transition-issue,link-issue,report-verification} — creds-gated shared domain (CANONICAL source; copied per-platform)
+      linear.md                      # linear_{get-issue,search-issues,list-states,download-attachment,add-comment,attach-file,create-issue,update-issue,set-state,link-issue,report-verification} — creds-gated shared domain (CANONICAL source; copied per-platform)
 
   ironbee-node-devtools-cli/
     SKILL.md                         # Node CLI overview (Inspector Protocol, V8 probes)
@@ -59,6 +61,8 @@ skills/
       o11y.md                        # get/clear-http-requests (outbound egress capture; inspector-injected agent) + {new-trace-id,set-trace-context,get-trace-context}
       scenario.md                    # shared scenario tools — per-platform copy (no `page`; node tool examples)
       execute.md                     # shared run execute — per-platform copy (no `page`; node tool examples)
+      jira.md                        # shared jira tools — per-platform copy (binary-name-only delta)
+      linear.md                      # shared linear tools — per-platform copy (binary-name-only delta)
 
   ironbee-python-devtools-cli/
     SKILL.md                         # Python CLI overview (debugpy / DAP; requires debugpy in the target)
@@ -67,6 +71,8 @@ skills/
       o11y.md                        # get/clear-http-requests (outbound egress capture; DAP-injected agent) + {new-trace-id,set-trace-context,get-trace-context}
       scenario.md                    # shared scenario tools — per-platform copy (no `page`; python tool examples)
       execute.md                     # shared run execute — per-platform copy (no `page`; python tool examples)
+      jira.md                        # shared jira tools — per-platform copy (binary-name-only delta)
+      linear.md                      # shared linear tools — per-platform copy (binary-name-only delta)
 
   ironbee-backend-devtools-cli/
     SKILL.md                         # Backend CLI overview (HTTP/gRPC/GraphQL/WS + log + db)
@@ -77,6 +83,8 @@ skills/
       o11y.md                        # Session-pinned W3C trace context
       scenario.md                    # shared scenario tools — per-platform copy (no `page`; backend tool examples)
       execute.md                     # shared run execute — per-platform copy (no `page`; backend tool examples)
+      jira.md                        # shared jira tools — per-platform copy (binary-name-only delta)
+      linear.md                      # shared linear tools — per-platform copy (binary-name-only delta)
 
   ironbee-android-devtools-cli/
     SKILL.md                         # Android emulator CLI overview (adb-driven; emulator only, no physical devices)
@@ -91,6 +99,8 @@ skills/
       figma.md                       # compare-screen-with-design (screen vs Figma node)
       scenario.md                    # shared scenario tools — per-platform copy (no `page`; android tool examples)
       execute.md                     # shared run execute — per-platform copy (no `page`; android tool examples)
+      jira.md                        # shared jira tools — per-platform copy (binary-name-only delta)
+      linear.md                      # shared linear tools — per-platform copy (binary-name-only delta)
 
   ironbee-terminal-devtools-cli/
     SKILL.md                         # Terminal platform CLI overview (PTY-driven CLIs/REPLs/TUIs; spawns the process, no external attach)
@@ -101,6 +111,8 @@ skills/
       sync.md                        # wait-for (regex), wait-for-idle
       scenario.md                    # shared scenario tools — per-platform copy (no `page`; terminal tool examples)
       execute.md                     # shared run execute — per-platform copy (no `page`; terminal tool examples)
+      jira.md                        # shared jira tools — per-platform copy (binary-name-only delta)
+      linear.md                      # shared linear tools — per-platform copy (binary-name-only delta)
 
   # Task-specific skills — workflow-shaped wrappers around the CLI skills
   browser-testing/SKILL.md
@@ -120,13 +132,15 @@ Note: all six CLIs (browser, node, python, backend, android, terminal) register 
 
 Note: the three `o11y` trace tools (`new-trace-id`, `get-trace-context`, `set-trace-context`) are also **platform-agnostic shared tools** (upstream `src/tools/o11y/`), registered centrally and appended to the CLI via `withSharedCliTools` — but **only when `PlatformInfo.isTraceSupported`** (browser / backend / android / node / python = true; **terminal = false**) and the `o11y` domain passes the filter. So they are CLI subcommands on the five trace-supporting platforms, documented inline in each of those platforms' `references/o11y.md` (NOT as a separate per-platform shared ref like scenario/execute, because their *descriptions* are platform-specific: browser = OTEL, backend = `traceparent` header, android = Frida OkHttp hook, node / python = the outbound-HTTP capture agent injects `traceparent` on egress). Their CLI flags are identical across the five (`--trace-id`, `--trace-state`; none for get/new); outputs are unified — `get`/`set` return `{ traceId?, traceState? }` (no `pinned` flag, no `cleared` map; `set` echoes the post-set pin). When this contract changes upstream, update all five `o11y.md` copies plus `CHECK_PLAN.md` §1/§2/§3/§4/§5.
 
+Note: the **`jira` and `linear` issue-tracker domains** are platform-agnostic shared tools (upstream `src/tools/{jira,linear}/`), registered centrally (mcp-server / daemon-server / the CLI via `withSharedCliTools`) and appended to **all six CLIs** — including terminal (they are NOT trace-gated). Each domain is **credential-gated** (jira: `JIRA_BASE_URL` + `JIRA_EMAIL`/`JIRA_API_TOKEN` (Cloud) or `JIRA_PAT` (Server/DC); linear: `LINEAR_API_KEY`) — no creds ⇒ the subcommand group does not exist — and its write tools (evidence/outcome/report) are a second opt-in via `JIRA_WRITE_ENABLED` / `LINEAR_WRITE_ENABLED` (default off ⇒ intake tools only). Each domain gets a per-platform ref copy (`references/jira.md` / `references/linear.md`); unlike scenario/execute, the ONLY per-platform delta is the binary name in examples (no `page`/`callTool` deltas — the tools never touch the platform session). The linear surface mirrors jira tool-for-tool with model divergences (no JQL → `--filter` JSON; no issue types → `--team` + `--labels`; no transitions → `set-state`/`list-states`). The full flag surface lives in `CHECK_PLAN.md` §1 (jira/linear rows + notes); §2–§6 point back to §1. When the tracker contract changes upstream, update the browser canonical, regenerate the five copies, and sync `CHECK_PLAN.md` §1/§7/§8.
+
 Note: the node and python `o11y` capture tools (`get-http-requests`, `clear-http-requests`) are platform tools (upstream `src/platform/{node,python}/tools/o11y/`), NOT shared tools — but their flag surface is intentionally identical across the two (and glob/scalar-status like android's). They require `debug_connect` first (capture shares the one runtime attachment) and are forward-looking. Shared normalization/redaction helpers live upstream in `src/platform/shared/http-capture/`; the per-platform env vars follow the unified `<PLATFORM>_HTTP_CAPTURE_*` / `<PLATFORM>_HTTP_*_REDACT` naming (legacy fallbacks: `BROWSER_HTTP_REQUESTS_BUFFER_SIZE`, `ANDROID_HTTP_REQUESTS_BUFFER_SIZE`, `ANDROID_HTTP_BODY_MAX_BYTES`, `BACKEND_REQUEST_HEADERS_REDACT`, `BACKEND_REQUEST_BODY_REDACT_KEYS`).
 
 ### CLI skill vs task-specific skill — when to add which
 
 **CLI skill** (`ironbee-*-devtools-cli/`): one per platform binary. Mirrors the upstream tool surface 1:1. Has a `SKILL.md` with install / global options / domain table / examples, plus a `references/` folder where each file documents one domain.
 
-**Shared-tool refs (`scenario.md` / `execute.md`) are duplicated per platform.** The `execute` and `scenario` tools are platform-agnostic (they live in upstream `src/tools/`, registered on every platform), so each CLI skill's `references/` folder carries its OWN `scenario.md` and `execute.md`. The **browser copy is canonical**; the node / python / backend / android / terminal copies are adaptations that differ ONLY in: (a) the binary name in examples, (b) no `page` binding (browser-only — replaced with `callTool`-only wording), and (c) example `callTool` scripts use that platform's real tools. The flag tables, the `Declared params` section, scenario-run flags, storage paths, and params/metadata semantics are byte-identical across all six copies. **When a shared-tool flag/behavior changes upstream, update ALL six copies** (start from the browser canonical, then re-apply the three per-platform deltas). `CHECK_PLAN.md §8` lists every copy.
+**Shared-tool refs (`scenario.md` / `execute.md` / `jira.md` / `linear.md`) are duplicated per platform.** The `execute`, `scenario`, `jira`, and `linear` tools are platform-agnostic (they live in upstream `src/tools/`, registered on every platform), so each CLI skill's `references/` folder carries its OWN copy of each. The **browser copy is canonical**; the node / python / backend / android / terminal copies are adaptations that differ ONLY in: (a) the binary name in examples, (b) no `page` binding (browser-only — replaced with `callTool`-only wording), and (c) example `callTool` scripts use that platform's real tools. For `jira.md` / `linear.md` only delta (a) applies — those tools never touch the platform session, so the copies are byte-identical apart from the binary name. The flag tables, the `Declared params` section, scenario-run flags, storage paths, and params/metadata semantics are byte-identical across all six copies. **When a shared-tool flag/behavior changes upstream, update ALL six copies** (start from the browser canonical, then re-apply the per-platform deltas). `CHECK_PLAN.md §8` lists every copy.
 
 **Task-specific skill** (e.g. `browser-testing/`, `backend-testing/`): one per recurring workflow. Composes tools from one or more CLI skills into a recipe (e.g. "log-correlated request → assertion"). No `references/` folder. Lives at `skills/<name>/SKILL.md`.
 

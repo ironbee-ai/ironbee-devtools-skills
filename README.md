@@ -22,12 +22,14 @@ npm install -g @ironbee-ai/devtools
 
 | Skill | Description |
 |-------|-------------|
-| [ironbee-browser-devtools-cli](skills/ironbee-browser-devtools-cli/SKILL.md) | Browser platform CLI (Playwright-based; navigation, content, interaction, a11y, o11y, debug, stub, sync, react, figma, scenario, execute) |
+| [ironbee-browser-devtools-cli](skills/ironbee-browser-devtools-cli/SKILL.md) | Browser platform CLI (Playwright-based; navigation, content, interaction, a11y, o11y, debug, stub, sync, react, figma, scenario, execute, jira, linear) |
 | [ironbee-node-devtools-cli](skills/ironbee-node-devtools-cli/SKILL.md) | Node.js platform CLI (Inspector-protocol debugging: tracepoints, logpoints, exceptionpoints, watches; outbound HTTP capture + trace injection) |
 | [ironbee-python-devtools-cli](skills/ironbee-python-devtools-cli/SKILL.md) | Python platform CLI (debugpy/DAP debugging: tracepoints, logpoints, exceptionpoints, watches, thread dump; outbound HTTP capture + trace injection) |
 | [ironbee-backend-devtools-cli](skills/ironbee-backend-devtools-cli/SKILL.md) | Backend platform CLI (HTTP/gRPC/GraphQL/WS request, log capture, Postgres/MySQL/SQLite verification) |
 | [ironbee-android-devtools-cli](skills/ironbee-android-devtools-cli/SKILL.md) | Android emulator CLI (adb-driven; device, content, a11y UI tree, interaction, o11y logcat + in-process HTTP capture + trace context, stub mocking, sync, figma) |
 | [ironbee-terminal-devtools-cli](skills/ironbee-terminal-devtools-cli/SKILL.md) | Terminal platform CLI (PTY-driven interactive CLIs/REPLs/TUIs: pty lifecycle, send keys/text, capture stream/screen, wait-for sync) |
+
+All six CLI skills also document the shared `scenario` / `execute` domains and the **creds-gated `jira` / `linear` issue-tracker domains** (fetch/search issues, download attachments, attach evidence, comment, transition/set state, report verification) — each platform's `references/` folder carries its own copy.
 
 **ironbee-browser-devtools-cli Domain References:**
 - [navigation](skills/ironbee-browser-devtools-cli/references/navigation.md) - Page navigation (go-to, go-back-or-forward, reload)
@@ -42,6 +44,8 @@ npm install -g @ironbee-ai/devtools
 - [figma](skills/ironbee-browser-devtools-cli/references/figma.md) - Figma design comparison
 - [scenario](skills/ironbee-browser-devtools-cli/references/scenario.md) - Reusable JS scripts (add, update, delete, list, search, run)
 - [execute](skills/ironbee-browser-devtools-cli/references/execute.md) - Batch JavaScript execution (run execute; CLI and MCP)
+- [jira](skills/ironbee-browser-devtools-cli/references/jira.md) - Jira issue tracker: intake, evidence, outcome, verification report (creds-gated; shared across all six CLIs)
+- [linear](skills/ironbee-browser-devtools-cli/references/linear.md) - Linear issue tracker: intake, evidence, outcome, verification report (creds-gated; shared across all six CLIs)
 
 **ironbee-node-devtools-cli References:**
 - [debug](skills/ironbee-node-devtools-cli/references/debug.md) - Connection, tracepoints, logpoints, exceptionpoints, snapshots
