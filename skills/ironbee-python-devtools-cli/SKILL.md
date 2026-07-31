@@ -20,6 +20,9 @@ npx skills add ironbee-ai/ironbee-devtools-skills
 npm install -g @ironbee-ai/devtools
 ```
 
+Requires **Node.js >= 22.16.0** (`engines.node` in the package): the backend `db` domain's SQLite engine and the `FTS5` scenario-search strategy run on Node's built-in `node:sqlite`, which replaced the last native dependency.
+
+
 ## Port note
 
 All IronBee DevTools CLIs default to daemon port `2020`. If you want multiple daemons running at once, start the python daemon on a different port (convention: browser 2020, node 2021, backend 2022, android 2023, terminal 2024, python 2025) and pass `--port` to every python CLI call:
@@ -73,9 +76,9 @@ ironbee-python-devtools-cli --json --quiet --session-id "debug-session" <command
 | Domain | Description | Reference |
 |--------|-------------|-----------|
 | debug | Connection, tracepoints, logpoints, exceptionpoints, watch, snapshots, logs, thread dump | [debug](./references/debug.md) |
-| o11y | Outbound HTTP capture (get/clear-http-requests; in-process agent, proxy-free) + W3C trace context (new-trace-id, set/get-trace-context; `traceparent` injected on egress) | [o11y](./references/o11y.md) |
-| scenario | Reusable JS scripts (add, update, delete, list, search, run; `scenario-run` is a direct subcommand, optional typed `params` contract) — full surface registered on the python CLI; see the [scenario](./references/scenario.md) reference. **Note:** the `page` binding is browser-only; inside a python scenario script only `callTool` is available. |
-| execute | Batch JavaScript execution (run execute; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** the `page` binding is browser-only; on python only `callTool` is available inside the VM. |
+| o11y | Outbound HTTP capture (get/clear-http-requests; in-process agent, proxy-free) + W3C trace context (new-trace-id, set/get-trace-context; `traceparent` injected on egress) + reading traces back from the IronBee platform (get-trace, get-session-traces) | [o11y](./references/o11y.md) |
+| scenario | Reusable step-based (or legacy single-script) flows — add, update, delete, list, search, recorded-actions, run; `scenario-run` is a direct subcommand with pause/resume for `llm-action` steps and an optional typed `params` contract. Full surface registered on the python CLI. **Note:** the `page` binding is browser-only; inside a python scenario script only `callTool` is available. | [scenario](./references/scenario.md) |
+| execute | Batch JavaScript execution (run execute; CLI and MCP). **Note:** the `page` binding is browser-only; on python only `callTool` is available inside the VM. | [execute](./references/execute.md) |
 | jira | Jira issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [jira](./references/jira.md) |
 | linear | Linear issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [linear](./references/linear.md) |
 

@@ -29,6 +29,9 @@ SESSION="--session-id e2e"
 TRACE=$(ironbee-backend-devtools-cli $SESSION --json o11y new-trace-id | jq -r .traceId)
 ironbee-backend-devtools-cli $SESSION request http --url "https://api.example.com/orders" --method POST --body '{"kind":"json","value":{"sku":"ABC"}}'
 ironbee-backend-devtools-cli $SESSION --json log read --source app --pattern "$TRACE" --parse-json --select '["timestamp","level","msg","span_id"]'
+
+# Same id, read back as spans from the IronBee platform (needs SERVICE_OAUTH_TOKEN or SERVICE_API_KEY)
+ironbee-backend-devtools-cli $SESSION --json o11y get-trace --wait-ms 10000 --status error
 ```
 
 ## Capabilities
@@ -221,11 +224,12 @@ ironbee-backend-devtools-cli $SESSION db transaction-rollback --connection test
 ## Best Practices
 
 1. **Pin a trace id at the start of a flow** — `o11y new-trace-id` once, then correlate logs / spans / db audit rows by it.
-2. **Treat 4xx / 5xx and non-OK gRPC as data, not errors.** Only transport-level failures (DNS, TLS, timeout, abort) populate the `error` field.
+2. **Treat 4xx / 5xx and non-OK gRPC as data, not errors.** Only transport-level failures (DNS, TLS, timeout, abort, blocked) populate the `error` field. A `BLOCKED` code means the target is outside `BACKEND_ALLOWED_DOMAINS` — that decision is permanent (no retries), and loopback is not implicitly allowed, so list `localhost` when testing locally.
 3. **Prefer `--connection-string-env`** over inline credentials — the value stays in `process.env` and never enters the agent's context.
 4. **Default to readonly db access.** Open with `--allow-writes` only when you need fixtures, and always wrap writes in a transaction you roll back.
 5. **Use the cookie jar for login flows.** It's on by default — set credentials once and every subsequent request inherits the session.
 6. **Pin host-scoped default headers** (`request set-default-headers`) for auth tokens instead of passing `--headers` on every call.
 7. **Set up log followers BEFORE the request** so the buffer captures lines emitted during the call. `log get-followed` and `db get-changes` drain by default; passing `--drain` is a no-op but harmless. To peek without clearing, call via MCP / `run execute` with `drain: false`.
 8. **Snapshot just the affected rows** with a tight `--where` clause — full-table snapshots are slow and noisy in the diff.
-9. **Compose flows in a scenario** when you'll reuse them — see [scenario reference](../ironbee-backend-devtools-cli/references/scenario.md). Scenarios are platform-agnostic and work on the backend CLI too.
+9. **Compose flows in a scenario** when you'll reuse them — see [scenario reference](../ironbee-backend-devtools-cli/references/scenario.md). Scenarios are platform-agnostic and work on the backend CLI too. Prefer the step-based form (`--body`) with `setup` / `teardown` sections so fixtures come up and come down with the run, and let an `llm-action` step carry the part that still needs judgement.
+10. **SQLite needs no driver** — it runs on Node's built-in `node:sqlite` (Node >= 22.16.0). Only Postgres (`pg`) and MySQL (`mysql2`) need an install.

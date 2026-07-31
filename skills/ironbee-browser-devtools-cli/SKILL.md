@@ -20,6 +20,9 @@ npx skills add ironbee-ai/ironbee-devtools-skills
 npm install -g @ironbee-ai/devtools
 ```
 
+Requires **Node.js >= 22.16.0** (`engines.node` in the package): the backend `db` domain's SQLite engine and the `FTS5` scenario-search strategy run on Node's built-in `node:sqlite`, which replaced the last native dependency.
+
+
 ## Quick Start
 
 ```bash
@@ -70,13 +73,13 @@ The CLI provides tools organized by domain:
 | content | Content extraction (screenshot, PDF, HTML, text, video recording) | [content](./references/content.md) |
 | interaction | User interactions (click, fill, hover, scroll) | [interaction](./references/interaction.md) |
 | a11y | Accessibility snapshots (ARIA, AX tree) | [a11y](./references/a11y.md) |
-| o11y | Observability (Web Vitals, console, HTTP, traces) | [o11y](./references/o11y.md) |
+| o11y | Observability (Web Vitals, console, HTTP, trace pin + reading traces back from the IronBee platform) | [o11y](./references/o11y.md) |
 | debug | Non-blocking debugging (tracepoints, logpoints, exceptions) | [debug](./references/debug.md) |
 | stub | HTTP mocking (intercept, mock, clear) | [stub](./references/stub.md) |
 | sync | Synchronization (wait for network idle) | [sync](./references/sync.md) |
 | react | React DevTools integration | [react](./references/react.md) |
 | figma | Figma design comparison | [figma](./references/figma.md) |
-| scenario | Reusable JS scripts (add, update, delete, list, search, run) | [scenario](./references/scenario.md) |
+| scenario | Reusable step-based (or legacy single-script) flows — add, update, delete, list, search, recorded-actions, run; `scenario-run` is a direct subcommand with pause/resume for `llm-action` steps | [scenario](./references/scenario.md) |
 | execute | Batch JavaScript execution (run execute; CLI and MCP) | [execute](./references/execute.md) |
 | jira | Jira issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [jira](./references/jira.md) |
 | linear | Linear issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [linear](./references/linear.md) |
@@ -85,7 +88,7 @@ The CLI provides tools organized by domain:
 
 **Execute** is available in both **CLI** and **MCP**. Use it to run JavaScript and batch tool calls: CLI `run execute --code "<js>"` (or `--file <path>`, optionally `--timeout-ms`); MCP tool `execute` with the same params. Inside the VM: **`page`** (browser only) — Playwright Page; use `await page.title()`, `await page.evaluate(...)`, etc. **`callTool(name, input, returnOutput?)`** — invoke any tool; **always `await`**; `name` is underscore form (e.g. `'navigation_go-to'`); `input` is an object (camelCase keys); `returnOutput: true` adds the result to the response `toolOutputs`. See [execute reference](./references/execute.md) for full bindings and args.
 
-**Scenarios** are reusable JS scripts stored as per-scenario `<name>.json` files under `${WORKING_DIR}/.ironbee-devtools/scenarios/` (project) or `~/.ironbee-devtools/scenarios/` (global). They run inside the same VM as `execute` (with the same `callTool` and `page` bindings). See [scenario reference](./references/scenario.md).
+**Scenarios** are stored as per-scenario `<name>.json` files (plus a sibling `<name>.cache.json`) under `${WORKING_DIR}/.ironbee-devtools/scenarios/` (project) or `~/.ironbee-devtools/scenarios/` (global). A scenario is either an ordered `body.steps` list (`script` / `tool-call` / `command` / `llm-action` / `include` / `group`, optionally bracketed by `setup` / `teardown`) or a legacy single script; script steps run inside the same VM as `execute` (same `callTool` and `page` bindings, plus scenario-only `ctx` and `assert`). An `llm-action` step **pauses** the run for the agent to resolve, then caches its realization for deterministic replay. See [scenario reference](./references/scenario.md).
 
 ## CLI Management Commands
 
@@ -210,7 +213,7 @@ ironbee-browser-devtools-cli run execute --file ./scripts/login-flow.js
 
 ### Scenarios (reusable JS)
 
-The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (CRUD + `scenario-run`) is registered on **all six platform CLIs** (browser, node, python, backend, android, terminal). A scenario can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
+The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (the six CRUD tools + `scenario-run`) is registered on **all six platform CLIs** (browser, node, python, backend, android, terminal). A scenario is either a legacy single `--script` or an ordered `--body` of steps; it can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
 
 ```bash
 # Register a scenario at the project scope
@@ -228,9 +231,19 @@ ironbee-browser-devtools-cli default scenario-run --name login-flow
 
 # Parameterize: --args JSON, or repeatable --param key=value (coerced to declared param types)
 ironbee-browser-devtools-cli default scenario-run --name login-flow --param email=user@example.com
+
+# Step-based: steps go in one --body JSON flag (setup/teardown are their own JSON flags)
+ironbee-browser-devtools-cli default scenario-add \
+  --name "checkout-smoke" \
+  --description "Open the cart, check out, verify the confirmation" \
+  --body '{"steps":[{"type":"tool-call","tool":"navigation_go-to","input":{"url":"{{args.baseUrl}}/cart"}},{"type":"llm-action","name":"complete-checkout","intent":"Fill the checkout form with the test card and submit it"}]}'
+
+# An llm-action pauses the run: resolve it, see what you called, then resume + freeze the realization
+ironbee-browser-devtools-cli default scenario-recorded-actions --name checkout-smoke
+ironbee-browser-devtools-cli default scenario-run --name checkout-smoke --resume --cache '{"script":"await callTool(\"interaction_click\", { selector: \"#submit\" });"}'
 ```
 
-Equivalent MCP tool names (all six are MCP-registered): `scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-run` (flat, no domain prefix).
+Equivalent MCP tool names (all seven are MCP-registered): `scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-recorded-actions`, `scenario-run` (flat, no domain prefix).
 
 ### API Mocking
 

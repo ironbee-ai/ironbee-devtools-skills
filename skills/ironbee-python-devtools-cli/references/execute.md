@@ -22,6 +22,8 @@ ironbee-python-devtools-cli run execute (--code "<javascript>" | --file <path>) 
 
 > **`args` is MCP-only.** The `execute` MCP tool also accepts an `args` object, exposed inside the code as the `args` binding (default `{}`, opaque/not validated — read via plain JS, e.g. `const { baseUrl } = args;`). The CLI `run execute` command does **not** register an `--args` flag — from the CLI either inline the values into `--code`, or run a saved scenario with `await callTool('scenario-run', { name, args })`, which does forward `args`.
 
+> **Scenario steps reuse this same sandbox — with two extra bindings.** A `script` step inside a scenario (and a cached `llm-action` realization) also gets `ctx` (the mutable object shared across the run's steps) and `assert` (mechanical checks tallied into the run's `assertionSummary`). Neither exists in `execute` itself. See the [scenario reference](./scenario.md).
+
 **Description:**
 
 - Code runs in an async context; use `await` and `return` directly.

@@ -20,6 +20,9 @@ npx skills add ironbee-ai/ironbee-devtools-skills
 npm install -g @ironbee-ai/devtools
 ```
 
+Requires **Node.js >= 22.16.0** (`engines.node` in the package): the backend `db` domain's SQLite engine and the `FTS5` scenario-search strategy run on Node's built-in `node:sqlite`, which replaced the last native dependency.
+
+
 ## Port note
 
 All IronBee DevTools CLIs default to daemon port `2020`. If you run more than one daemon at a time, give the backend daemon its own port (browser 2020, node 2021, backend 2022, android 2023, terminal 2024, python 2025 by convention):
@@ -71,9 +74,9 @@ ironbee-backend-devtools-cli --json --quiet --session-id "verify-session" <comma
 | request | HTTP / gRPC / GraphQL / WebSocket calls + cookies + default headers/metadata + curl/HAR replay | [request](./references/request.md) |
 | log | File / Docker / Kubernetes log capture: read, follow, multi-source, filtering, JSON parsing, coalescing | [log](./references/log.md) |
 | db | Postgres / MySQL / SQLite verification: query, snapshot/diff, watch-changes, transactions, seed, run-script | [db](./references/db.md) |
-| o11y | Session-pinned W3C trace context (`traceparent` auto-injection) | [o11y](./references/o11y.md) |
-| scenario | Reusable JS scripts (add, update, delete, list, search, run; `scenario-run` is a direct subcommand, optional typed `params` contract) — see the [scenario](./references/scenario.md) reference; identical surface |
-| execute | Batch JavaScript execution (run execute; CLI and MCP) — see the [execute](./references/execute.md) reference. **Note:** the `page` binding is browser-only; on backend only `callTool` is available inside the VM. |
+| o11y | Session-pinned W3C trace context (`traceparent` auto-injection) + reading traces back from the IronBee platform (get-trace, get-session-traces) | [o11y](./references/o11y.md) |
+| scenario | Reusable step-based (or legacy single-script) flows — add, update, delete, list, search, recorded-actions, run; `scenario-run` is a direct subcommand with pause/resume for `llm-action` steps and an optional typed `params` contract. Identical surface on every platform CLI | [scenario](./references/scenario.md) |
+| execute | Batch JavaScript execution (run execute; CLI and MCP). **Note:** the `page` binding is browser-only; on backend only `callTool` is available inside the VM. | [execute](./references/execute.md) |
 | jira | Jira issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [jira](./references/jira.md) |
 | linear | Linear issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [linear](./references/linear.md) |
 
@@ -81,13 +84,17 @@ ironbee-backend-devtools-cli --json --quiet --session-id "verify-session" <comma
 
 ## Key concepts
 
-**4xx / 5xx and gRPC non-OK status are normal results, not errors.** Only transport-level failures (DNS, TLS, timeout, abort) populate the response `error` field. The agent decides whether a given result counts as a failure for its task.
+**4xx / 5xx and gRPC non-OK status are normal results, not errors.** Only transport-level failures (DNS, TLS, timeout, abort, blocked) populate the response `error` field, whose `code` is `NETWORK` / `TIMEOUT` / `DNS` / `TLS` / `ABORT` / `BLOCKED`. The agent decides whether a given result counts as a failure for its task.
+
+**Egress allowlist.** With `BACKEND_ALLOWED_DOMAINS` set (comma list), every outbound target is checked before a socket opens — subdomains of a listed host match, ports are ignored, and **loopback is not implicitly allowed** (list `localhost` explicitly). `request http` / `graphql` / `replay` check **per redirect hop** and report `error.code: "BLOCKED"` without consuming retries; `request grpc` reports the same on its `host:port` target; `request websocket-open` and `db connect` throw instead (sqlite is exempt — it is a local file). Log sources are not covered.
 
 **Cookie jar** is shared across HTTP requests within a session (RFC 6265 host/path scoping). Login flows work transparently — call `request set-cookies` to seed, `request list-cookies` to inspect, `request clear-cookies` to drop.
 
 **Host-scoped default headers / target-scoped gRPC metadata** are set once per session and merge into every matching call: `request set-default-headers`, `request set-default-metadata`. Auth tokens stay scoped to the host/target you pinned them to.
 
 **W3C trace propagation** auto-injects `traceparent` on every `request_*` call. Pin a session trace id once with `o11y new-trace-id` (or `o11y set-trace-context`) and every subsequent request uses it as the correlation root. Per-call `--trace-id` overrides the pin; `_metadata.traceId` from the MCP client outranks the pin too.
+
+**SQLite needs no driver** — it runs on Node's built-in `node:sqlite` (hence `engines.node >= 22.16.0`); Postgres (`pg`) and MySQL (`mysql2`) remain optional peer deps loaded on first use.
 
 **Readonly database access by default.** `db query` and `db snapshot` only accept SELECT-like statements (parser + server-side `READ ONLY`). To write, open the connection with `--allow-writes` and use `db transaction-begin --writable` + `db seed` / `db run-script` + `db transaction-rollback` (or `commit`). Column-name redaction (`password`, `token`, `api_key`, …) is applied to every result path; nested JSON values are walked too.
 

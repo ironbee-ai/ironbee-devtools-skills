@@ -10,7 +10,7 @@ Install IronBee DevTools as a skill for AI coding agents (Claude Code, Cursor, W
 npx skills add ironbee-ai/ironbee-devtools-skills
 ```
 
-Then install the CLI binary itself:
+Then install the CLI binary itself (requires **Node.js >= 22.16.0**):
 
 ```bash
 npm install -g @ironbee-ai/devtools
@@ -29,44 +29,44 @@ npm install -g @ironbee-ai/devtools
 | [ironbee-android-devtools-cli](skills/ironbee-android-devtools-cli/SKILL.md) | Android emulator CLI (adb-driven; device, content, a11y UI tree, interaction, o11y logcat + in-process HTTP capture + trace context, stub mocking, sync, figma) |
 | [ironbee-terminal-devtools-cli](skills/ironbee-terminal-devtools-cli/SKILL.md) | Terminal platform CLI (PTY-driven interactive CLIs/REPLs/TUIs: pty lifecycle, send keys/text, capture stream/screen, wait-for sync) |
 
-All six CLI skills also document the shared `scenario` / `execute` domains and the **creds-gated `jira` / `linear` issue-tracker domains** (fetch/search issues, download attachments, attach evidence, comment, transition/set state, report verification) — each platform's `references/` folder carries its own copy.
+All six CLI skills also document the shared `scenario` (step-based flows with pause/resume and cached `llm-action` steps) / `execute` domains, the shared `o11y` trace-read tools (`get-trace`, `get-session-traces` — available even on terminal), and the **creds-gated `jira` / `linear` issue-tracker domains** (fetch/search issues, download attachments, attach evidence, comment, transition/set state, report verification) — each platform's `references/` folder carries its own copy.
 
 **ironbee-browser-devtools-cli Domain References:**
 - [navigation](skills/ironbee-browser-devtools-cli/references/navigation.md) - Page navigation (go-to, go-back-or-forward, reload)
 - [content](skills/ironbee-browser-devtools-cli/references/content.md) - Content extraction (screenshot, PDF, HTML, text)
 - [interaction](skills/ironbee-browser-devtools-cli/references/interaction.md) - User interactions (click, fill, hover, scroll)
 - [a11y](skills/ironbee-browser-devtools-cli/references/a11y.md) - Accessibility snapshots (ARIA, AX tree)
-- [o11y](skills/ironbee-browser-devtools-cli/references/o11y.md) - Observability (Web Vitals, console, HTTP, traces)
+- [o11y](skills/ironbee-browser-devtools-cli/references/o11y.md) - Observability (Web Vitals, console, HTTP, trace pin + reading traces back from the IronBee platform)
 - [debug](skills/ironbee-browser-devtools-cli/references/debug.md) - Non-blocking debugging (tracepoints, logpoints, exceptions)
 - [stub](skills/ironbee-browser-devtools-cli/references/stub.md) - HTTP mocking (intercept, mock, clear)
 - [sync](skills/ironbee-browser-devtools-cli/references/sync.md) - Synchronization (wait for network idle)
 - [react](skills/ironbee-browser-devtools-cli/references/react.md) - React DevTools integration
 - [figma](skills/ironbee-browser-devtools-cli/references/figma.md) - Figma design comparison
-- [scenario](skills/ironbee-browser-devtools-cli/references/scenario.md) - Reusable JS scripts (add, update, delete, list, search, run)
+- [scenario](skills/ironbee-browser-devtools-cli/references/scenario.md) - Reusable step-based flows (add, update, delete, list, search, recorded-actions, run)
 - [execute](skills/ironbee-browser-devtools-cli/references/execute.md) - Batch JavaScript execution (run execute; CLI and MCP)
 - [jira](skills/ironbee-browser-devtools-cli/references/jira.md) - Jira issue tracker: intake, evidence, outcome, verification report (creds-gated; shared across all six CLIs)
 - [linear](skills/ironbee-browser-devtools-cli/references/linear.md) - Linear issue tracker: intake, evidence, outcome, verification report (creds-gated; shared across all six CLIs)
 
 **ironbee-node-devtools-cli References:**
 - [debug](skills/ironbee-node-devtools-cli/references/debug.md) - Connection, tracepoints, logpoints, exceptionpoints, snapshots
-- [o11y](skills/ironbee-node-devtools-cli/references/o11y.md) - Outbound HTTP capture (egress) + W3C trace context injection
+- [o11y](skills/ironbee-node-devtools-cli/references/o11y.md) - Outbound HTTP capture (egress) + W3C trace context injection + trace read-back
 
 **ironbee-python-devtools-cli References:**
 - [debug](skills/ironbee-python-devtools-cli/references/debug.md) - Connection (debugpy), tracepoints, logpoints, exceptionpoints, snapshots, thread dump
-- [o11y](skills/ironbee-python-devtools-cli/references/o11y.md) - Outbound HTTP capture (egress) + W3C trace context injection
+- [o11y](skills/ironbee-python-devtools-cli/references/o11y.md) - Outbound HTTP capture (egress) + W3C trace context injection + trace read-back
 
 **ironbee-backend-devtools-cli References:**
 - [request](skills/ironbee-backend-devtools-cli/references/request.md) - HTTP / gRPC / GraphQL / WebSocket + cookies + default headers/metadata + curl/HAR replay
 - [log](skills/ironbee-backend-devtools-cli/references/log.md) - File / Docker / Kubernetes log capture (read, follow, multi-source, filter, coalesce)
 - [db](skills/ironbee-backend-devtools-cli/references/db.md) - Postgres / MySQL / SQLite verification (query, snapshot/diff, watch-changes, transactions, seed, run-script)
-- [o11y](skills/ironbee-backend-devtools-cli/references/o11y.md) - Session-pinned W3C trace context
+- [o11y](skills/ironbee-backend-devtools-cli/references/o11y.md) - Session-pinned W3C trace context + trace read-back (get-trace, get-session-traces)
 
 **ironbee-android-devtools-cli References:**
 - [device](skills/ironbee-android-devtools-cli/references/device.md) - Emulator connection and lifecycle (connect, list-targets, launch-app, terminate-app, set-orientation)
 - [content](skills/ironbee-android-devtools-cli/references/content.md) - Screenshot and screen recording
 - [a11y](skills/ironbee-android-devtools-cli/references/a11y.md) - UI/accessibility tree (take-ui-snapshot, find-element)
 - [interaction](skills/ironbee-android-devtools-cli/references/interaction.md) - Tap, swipe, scroll, type, keys, deep links
-- [o11y](skills/ironbee-android-devtools-cli/references/o11y.md) - Logcat capture, in-process HTTP(S) capture, app performance, W3C trace context
+- [o11y](skills/ironbee-android-devtools-cli/references/o11y.md) - Logcat capture, in-process HTTP(S) capture, app performance, W3C trace context + trace read-back
 - [stub](skills/ironbee-android-devtools-cli/references/stub.md) - Proxy-free HTTP mocking / request interception (Frida OkHttp hook)
 - [sync](skills/ironbee-android-devtools-cli/references/sync.md) - Wait for emulator network idle
 - [figma](skills/ironbee-android-devtools-cli/references/figma.md) - Figma design comparison (screen vs node)
@@ -76,6 +76,7 @@ All six CLI skills also document the shared `scenario` / `execute` domains and t
 - [interaction](skills/ironbee-terminal-devtools-cli/references/interaction.md) - Send keystrokes / literal text (send-keys, send-text)
 - [content](skills/ironbee-terminal-devtools-cli/references/content.md) - Read output: raw stream or rendered screen (capture, get-cursor)
 - [sync](skills/ironbee-terminal-devtools-cli/references/sync.md) - Block until output matches or goes idle (wait-for, wait-for-idle)
+- [o11y](skills/ironbee-terminal-devtools-cli/references/o11y.md) - Read traces back from the IronBee platform (get-trace, get-session-traces; no trace-pin tools here)
 
 ### Task-Specific Skills
 

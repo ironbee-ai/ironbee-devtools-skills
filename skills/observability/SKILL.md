@@ -1,7 +1,7 @@
 ---
 name: observability
-description: Monitor and debug web, Node.js, and Python applications using OpenTelemetry, console logs, network requests, outbound (egress) HTTP capture, and distributed tracing. Use when the user asks about distributed tracing, correlating frontend/backend requests, seeing which downstream services a backend process calls, OpenTelemetry, Jaeger, or monitoring application behavior.
-allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-node-devtools-cli:*), Bash(ironbee-python-devtools-cli:*)
+description: Monitor and debug web, Node.js, and Python applications using OpenTelemetry, console logs, network requests, outbound (egress) HTTP capture, distributed tracing, and reading recorded traces back from the IronBee platform. Use when the user asks about distributed tracing, correlating frontend/backend requests, inspecting the spans a trace recorded, seeing which downstream services a backend process calls, OpenTelemetry, Jaeger, or monitoring application behavior.
+allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-node-devtools-cli:*), Bash(ironbee-python-devtools-cli:*), Bash(ironbee-backend-devtools-cli:*)
 ---
 
 # Observability Skill
@@ -22,9 +22,14 @@ This skill activates when:
 
 ### Distributed Tracing
 ```bash
+# Pin / inspect the session trace context
 ironbee-browser-devtools-cli o11y get-trace-context
 ironbee-browser-devtools-cli o11y new-trace-id
 ironbee-browser-devtools-cli o11y set-trace-context --trace-id "abc123def456..."
+
+# Read the spans back from the IronBee platform
+ironbee-browser-devtools-cli --json o11y get-trace --wait-ms 10000
+ironbee-browser-devtools-cli --json o11y get-session-traces --status error
 ```
 
 ### Console Monitoring
@@ -114,6 +119,29 @@ ironbee-python-devtools-cli --session-id pyapp --json o11y get-http-requests
 ```
 
 This closes the loop end-to-end: pin one trace id in the browser session (frontend → backend requests) AND in the backend process (backend → downstream egress), then search your observability platform by that id.
+
+### Reading traces back (`o11y get-trace` / `get-session-traces`)
+
+Instead of leaving the CLI to search a UI, read the spans back from the IronBee platform. Both tools exist on **all six** platform CLIs (terminal included — they query the platform API, not the platform session) and need a credential: `SERVICE_OAUTH_TOKEN` (personal access token) or `SERVICE_API_KEY` (shared account key).
+
+```bash
+# Pin, drive the app, then read every span recorded under that trace
+ironbee-browser-devtools-cli --session-id trace-session --json o11y new-trace-id
+ironbee-browser-devtools-cli --session-id trace-session navigation go-to --url "https://app.example.com/checkout"
+ironbee-browser-devtools-cli --session-id trace-session --json o11y get-trace --wait-ms 10000
+
+# Narrow to what failed, with span attributes
+ironbee-browser-devtools-cli --json o11y get-trace --status error --detail attributes
+
+# Slow spans of one service only
+ironbee-backend-devtools-cli --json o11y get-trace --service-name payments --min-duration-ms 250
+
+# Everything recorded under one IronBee session (the id is implicit only when an
+# orchestrator injects _metadata; pass it explicitly from a plain CLI)
+ironbee-backend-devtools-cli --json o11y get-session-traces --session-id 8a1f…
+```
+
+`get-trace` defaults to the trace the call is already correlated to, then to the session pin, so the usual call takes no arguments. Spans are ingested asynchronously — use `--wait-ms` right after an action instead of retrying by hand. Results are a **flat**, start-time-ordered page: rebuild the waterfall from `parentSpanId`, page with `--limit` / the returned `nextOffset`, and read `services[]` / `errorCount` for the summary.
 
 ## Debugging Workflow
 

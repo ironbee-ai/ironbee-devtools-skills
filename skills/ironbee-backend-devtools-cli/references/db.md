@@ -2,6 +2,8 @@
 
 Database verification for Postgres, MySQL, and SQLite. **Readonly by default**; writable transactions are opt-in per connection.
 
+**Drivers.** Postgres (`pg`) and MySQL/MariaDB (`mysql2`) are optional peer dependencies, loaded only when actually used — a missing one surfaces as an agent-readable error naming the `npm install` command. **SQLite needs no driver at all**: it runs on Node's built-in `node:sqlite`, which is why the package declares `engines.node >= 22.16.0`. On an older Node the connection refuses to open (that release added the `StatementSync.columns()` / `setReturnArrays()` the engine depends on; without them a `SELECT` would silently return an empty result set).
+
 **Boolean flag convention.** Fields typed `z.boolean().optional()` upstream (e.g. `allowWrites`, `writable`, `allowAutoCommit`, `drain`) are exposed as a single CLI switch — passing it sends `true`; omitting it sends `undefined` and the server applies its documented default. **`--no-<flag>` is NOT registered.** To force `false`, call via MCP / `run execute`.
 
 **Readonly enforcement (`query`, `snapshot`):**
@@ -23,10 +25,12 @@ ironbee-backend-devtools-cli db connect --name <name> --type <enum> (--connectio
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--name` | string | Yes | - | Connection name used by every other `db_*` tool. |
-| `--type` | enum | Yes | - | `postgres` / `mysql` / `sqlite`. |
-| `--connection-string` | string | Conditional | - | Engine connection string. One of `--connection-string` or `--connection-string-env` is required. |
+| `--type` | enum | Yes | - | `postgres` (needs `pg`) / `mysql` (needs `mysql2`) / `sqlite` (built-in `node:sqlite`, no install). |
+| `--connection-string` | string | Conditional | - | Engine connection string (`postgres://…`, `mysql://…`, `sqlite:/path/to/db.sqlite`, `:memory:`, or a bare file path). One of `--connection-string` or `--connection-string-env` is required. |
 | `--connection-string-env` | string | Conditional | - | Name of the env var holding the connection string (preferred). |
 | `--allow-writes` | boolean | No | `false` | Switch — pass to open the connection in writable mode. Required to use writable transactions / `seed` with auto-commit / `run-script`. |
+
+When `BACKEND_ALLOWED_DOMAINS` is set, the connection-string **host** must match it or `connect` throws (see the allowlist table in [request.md](./request.md)). `sqlite` is a local file and carries no host, so it is exempt; an unparseable Postgres/MySQL URI is refused rather than guessed at.
 
 ---
 

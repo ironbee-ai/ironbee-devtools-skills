@@ -4,7 +4,18 @@ HTTP / gRPC / GraphQL / WebSocket protocol surface plus session-scoped state (co
 
 **Base request fields shared by `http`, `grpc`, `graphql`, `replay`, `websocket-open`:** `--timeout-ms`, `--retries` (object), `--auth` (object), `--trace-id`, `--tls` (object). Object/array params are passed as a single `--<flag> <json>`, never split.
 
-**4xx / 5xx / gRPC non-OK status are normal results, not errors** — only transport-level failures (DNS, TLS, timeout, abort) populate the response `error` field.
+**4xx / 5xx / gRPC non-OK status are normal results, not errors** — only transport-level failures (DNS, TLS, timeout, abort, blocked) populate the response `error` field. Its `code` is one of `NETWORK` / `TIMEOUT` / `DNS` / `TLS` / `ABORT` / `BLOCKED`.
+
+**Egress allowlist (`BACKEND_ALLOWED_DOMAINS`).** When that env var is set (comma-separated list), every outbound target is checked before a socket is opened. An entry matches the host itself **and any subdomain** of it (`example.com` → `api.example.com`), matching is case-insensitive, and a port on the checked host is ignored (so a `host:port` gRPC target matches a plain entry). **Loopback is not implicitly allowed** — list `localhost` / `127.0.0.1` explicitly when local targets are intended. Where each tool is guarded, and how a refusal reads:
+
+| Tool | Checked | Refusal |
+|------|---------|---------|
+| `http`, `graphql`, `replay` | **per hop** — each redirect target is re-checked | `error.code: "BLOCKED"` (a permanent decision: it consumes **no** retries) |
+| `grpc` | the `host:port` target, before proto load / channel creation | `error.code: "BLOCKED"` |
+| `websocket-open` | before the handshake socket is opened | throws (tool error) |
+| `db connect` | the connection-string host (sqlite is a local file — exempt) | throws (tool error) |
+
+`log_*` sources are not covered: they shell out to `docker` / `kubectl`, whose endpoints are local tool configuration rather than a target the agent picks.
 
 **Boolean flag convention (read first).** Many tool fields are typed `z.boolean().optional()` upstream. The CLI registers each of them as a single switch (e.g. `--follow-redirects`) — passing the switch sends `true`; omitting it sends `undefined`, and the server applies its default. The server-side default is shown in the `Default` column below. **`--no-<flag>` is NOT registered for these.** To explicitly send `false` (e.g. to disable cookie jar, default headers, or `parseJson`), call via MCP or `run execute` and pass the field as `false` in the JSON arguments.
 
