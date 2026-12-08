@@ -44,7 +44,7 @@ ironbee-terminal-devtools-cli daemon start
 ironbee-terminal-devtools-cli --session-id work --json pty start
 
 # 3. Type a command and run it
-ironbee-terminal-devtools-cli --session-id work interaction send-keys --pane-id <id> --keys '["ls -la","Enter"]'
+ironbee-terminal-devtools-cli --session-id work interaction send-keys --pane-id <id> --keys "ls -la" Enter
 
 # 4. Block until the prompt returns, then read what was emitted
 ironbee-terminal-devtools-cli --session-id work --json sync wait-for --pane-id <id> --pattern '\$ $'
@@ -69,7 +69,7 @@ ironbee-terminal-devtools-cli --json pty run --command "npm test"
 | `--json` | Output as JSON (recommended for AI) | `false` |
 | `--quiet` | Suppress log messages | `false` |
 | `--verbose` | Enable debug output | `false` |
-| `--timeout <ms>` | Operation timeout | `30000` |
+| `--timeout <ms>` | How long the CLI waits for a tool's answer (`0` = no limit). Keep it above the tool wait in force (`--timeout-ms`, `--wait-ms`), a tool's default included, since a 30000 default would otherwise be cut first: when it runs out the CLI fails with "The operation was aborted due to timeout" while the daemon finishes the call | `30000` |
 
 **AI Agent Recommended:**
 
@@ -98,14 +98,15 @@ There is no assert tool and no fixed-delay step. Send input, then **block on exp
 | interaction | Send keystrokes / literal text (send-keys, send-text) | [interaction](./references/interaction.md) |
 | content | Read output: raw stream or rendered screen, cursor position (capture, get-cursor) | [content](./references/content.md) |
 | sync | Block until output matches or goes idle (wait-for, wait-for-idle) | [sync](./references/sync.md) |
-| o11y | Read traces back from the IronBee platform (get-trace, get-session-traces). Terminal pins no trace context of its own, so the pin tools are absent | [o11y](./references/o11y.md) |
+| o11y | Read traces and logs back from the IronBee platform (get-trace, get-session-traces, get-trace-logs, get-session-logs). Terminal pins no trace context of its own, so the pin tools are absent | [o11y](./references/o11y.md) |
 | execute | Batch tool calls via JavaScript (`run execute`; CLI and MCP). **Note:** only `callTool` is available inside the VM (no `page` binding — that is browser-only). | [execute](./references/execute.md) |
+| secrets | The run's secrets: `secrets list` names each one and its `{{secret:NAME.FIELD}}` reference. This platform has no sink tool, so a reference is refused in its tools (shared domain) | [secrets](./references/secrets.md) |
 | jira | Jira issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [jira](./references/jira.md) |
 | linear | Linear issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [linear](./references/linear.md) |
 
 **Jira / Linear** are platform-agnostic shared issue-tracker domains (like scenario/execute) — registered on every platform CLI, but **only when credentials are configured**: jira needs `JIRA_BASE_URL` plus `JIRA_EMAIL` + `JIRA_API_TOKEN` (Cloud) or `JIRA_PAT` (Server/DC); linear needs `LINEAR_API_KEY`. Without creds the `jira` / `linear` subcommand group does not exist. Write tools (add-comment, attach-file, create/update-issue, transition-issue / set-state, link-issue, report-verification) additionally require `JIRA_WRITE_ENABLED=true` / `LINEAR_WRITE_ENABLED=true` (default off ⇒ read-only intake tools only). Close the loop after a verification run: `ironbee-terminal-devtools-cli jira report-verification --key PROJ-123 --result pass --report "..." --artifacts ./artifacts/evidence.png` (linear: same shape with `--state` instead of `--transition`). See [jira](./references/jira.md) / [linear](./references/linear.md).
 
-**Full `scenario` surface on this CLI.** The terminal CLI registers the scenario CRUD subcommands (`scenario-add` / `scenario-update` / `scenario-delete` / `scenario-list` / `scenario-search` / `scenario-recorded-actions`) plus a direct `scenario-run` subcommand under the `default` group — e.g. `ironbee-terminal-devtools-cli default scenario-run --name <name>` (with `--args` / `--param key=value` / `--timeout-ms`, and `--resume` / `--step-by-step` / `--refresh` for step-based scenarios). `scenario-run` is also reachable from inside `run execute` via `await callTool('scenario-run', { name: '...' })`. See the [scenario](./references/scenario.md) reference. Inside a scenario script only `callTool` is available (no `page` binding — that is browser-only).
+**Full `scenario` surface on this CLI.** The terminal CLI registers the scenario CRUD subcommands (`scenario-add` / `scenario-update` / `scenario-delete` / `scenario-list` / `scenario-search` / `scenario-recorded-actions`) plus a direct `scenario-run` subcommand under the `default` group — e.g. `ironbee-terminal-devtools-cli default scenario-run --name <name>` (with `--args` / `--param key=value` / `--timeout-ms`, and `--resume` / `--step-by-step` / `--refresh` for step-based scenarios). `scenario-run` is also reachable from inside `run execute` via `await callTool('scenario-run', { name: '...' })`. See the [scenario](./references/scenario.md) reference. Inside a scenario script only `callTool` is available (no `page` binding — that is browser-only). The same `default` group holds `flush`, which waits until the session's background reporting (collector events, artifact uploads, scenario step events) has been sent — call it before ending a run.
 
 ## Secret redaction
 
@@ -173,7 +174,7 @@ PANE=$(ironbee-terminal-devtools-cli $SESSION --json pty start --command python 
 
 # Wait for the >>> banner, then send an expression
 ironbee-terminal-devtools-cli $SESSION --json sync wait-for --pane-id "$PANE" --pattern '>>> '
-ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys '["2 + 40","Enter"]'
+ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys "2 + 40" Enter
 
 # Block until the next prompt, then read only the new output
 ironbee-terminal-devtools-cli $SESSION --json sync wait-for --pane-id "$PANE" --pattern '>>> '
@@ -192,7 +193,7 @@ PANE=$(ironbee-terminal-devtools-cli $SESSION --json pty start --command vim --c
 ironbee-terminal-devtools-cli $SESSION --json content capture --pane-id "$PANE" --mode screen
 
 # Type ':q!' then Enter to quit
-ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys '[":q!","Enter"]'
+ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys ':q!' Enter
 ```
 
 ### One-shot command with exit code
@@ -206,7 +207,7 @@ ironbee-terminal-devtools-cli --json pty run --command "grep -r TODO src | wc -l
 
 ```bash
 # Send the Ctrl-C keystroke (the program may trap it) ...
-ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys '["C-c"]'
+ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys C-c
 # ... or deliver a real process signal (kept pane)
 ironbee-terminal-devtools-cli pty signal --pane-id <id> --signal SIGINT
 ```

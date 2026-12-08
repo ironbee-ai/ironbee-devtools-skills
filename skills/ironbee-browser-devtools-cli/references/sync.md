@@ -21,10 +21,24 @@ ironbee-browser-devtools-cli sync wait-for-network-idle [options]
 
 **Description:**
 
-Waits until there are no network connections for the specified idle time. Useful for:
+Waits until the active tab's in-flight requests stay at or below `--max-connections` for `--idle-time-ms`. It counts every request of the tab (the navigation tools' own settle counts only the page's own requests, see [navigation](./navigation.md)). Useful for:
 - Waiting after navigation
 - Waiting after triggering async operations
 - Ensuring all API calls have completed
+
+An EventSource and a WebSocket are not counted, since they stay open by design: a page that keeps one open still reaches idle, and the wait does not wait for what they deliver. Wait for the element or text they fill instead. Every other request, a `fetch` that reads a streamed (`text/event-stream`) answer included, counts until it ends or fails, so an endless one runs the wait out.
+
+The CLI aborts any call after the global `--timeout` (default `30000` ms), the same as this tool's default `--timeout-ms`. To see this tool's own timeout error, or for a wait longer than that, raise it above `--timeout-ms` (`ironbee-browser-devtools-cli --timeout 70000 sync wait-for-network-idle --timeout-ms 60000`); otherwise the CLI ends with "The operation was aborted due to timeout".
+
+On a timeout the error names the requests still pending, oldest first (at most 10, then `…and N more`), each with its method, URL, resource type and how long it has been open:
+
+```
+Timed out after 30014ms waiting for network idle (idleTimeMs=500, maxConnections=0, inFlight=1).
+Still pending, oldest first:
+GET http://127.0.0.1:3000/api/hang?session=abc (fetch, open 35031ms)
+```
+
+A URL the tool names is masked for the run's seeded secrets, then shortened: a long one loses its query string, then its end.
 
 **Examples:**
 
@@ -35,8 +49,8 @@ ironbee-browser-devtools-cli sync wait-for-network-idle
 # Shorter idle time for faster tests
 ironbee-browser-devtools-cli sync wait-for-network-idle --idle-time-ms 200
 
-# Longer timeout for slow pages
-ironbee-browser-devtools-cli sync wait-for-network-idle --timeout-ms 60000
+# Longer timeout for slow pages (raise the CLI's --timeout above it)
+ironbee-browser-devtools-cli --timeout 70000 sync wait-for-network-idle --timeout-ms 60000
 
 # Stricter idle requirement
 ironbee-browser-devtools-cli sync wait-for-network-idle --idle-time-ms 1000
@@ -56,6 +70,28 @@ ironbee-browser-devtools-cli --json sync wait-for-network-idle
   "pollIntervalMs": 50,
   "finalInFlightRequests": 0,
   "observedIdleMs": 500
+}
+```
+
+With `--max-connections` above 0 the tool can return while requests are still in flight. `pendingRequests` then lists them, oldest first (at most 10). It is present only when `finalInFlightRequests` is above 0. `method` is absent for a document still loading in a newly opened tab.
+
+`openStreams` lists the EventSources still open when the tool returned, oldest first (at most 10), each with its URL and how long it has been open. It is present only when there are any. They were not waited for: wait for what they fill.
+
+```json
+{
+  "waitedMs": 512,
+  "idleTimeMs": 500,
+  "timeoutMs": 30000,
+  "maxConnections": 1,
+  "pollIntervalMs": 50,
+  "finalInFlightRequests": 1,
+  "observedIdleMs": 512,
+  "pendingRequests": [
+    { "method": "GET", "url": "https://example.com/api/poll", "resourceType": "fetch", "openMs": 4210 }
+  ],
+  "openStreams": [
+    { "url": "https://example.com/api/notifications", "openMs": 9870 }
+  ]
 }
 ```
 
@@ -93,7 +129,7 @@ SESSION="--session-id form-test"
 
 # Fill form
 ironbee-browser-devtools-cli $SESSION interaction fill --selector "#email" --value "user@example.com"
-ironbee-browser-devtools-cli $SESSION interaction fill --selector "#password" --value "password"
+ironbee-browser-devtools-cli $SESSION interaction fill --selector "#password" --value "{{secret:app-login.password}}"
 
 # Submit
 ironbee-browser-devtools-cli $SESSION interaction click --selector "button[type=submit]"
@@ -146,6 +182,7 @@ ironbee-browser-devtools-cli $SESSION content take-screenshot --name "feed"
 
 ## Caveats
 
-- WebSocket connections don't affect network idle detection
-- Long-polling requests may prevent idle state
-- Some SPAs continuously poll - consider using shorter idle times
+- WebSocket connections and EventSources don't affect network idle detection (open EventSources are listed in `openStreams`)
+- Long-polling requests and endless fetch streams may prevent idle state: the timeout error names them
+- Some SPAs continuously poll - consider using shorter idle times or a higher `--max-connections`
+- With `BROWSER_FOLLOW_NEW_TABS` on, idle is measured per tab: another tab's traffic neither holds nor ends the active tab's wait

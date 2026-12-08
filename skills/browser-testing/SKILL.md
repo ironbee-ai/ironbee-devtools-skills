@@ -83,15 +83,25 @@ ironbee-browser-devtools-cli interaction fill \
   --selector "#email" \
   --value "test@example.com"
 
-# Fill password
+# Fill password: write the run's secret reference (from `secrets list`), never the value
 ironbee-browser-devtools-cli interaction fill \
   --selector "#password" \
-  --value "SecurePass123"
+  --value "{{secret:app-login.password}}"
 
-# Click submit
-ironbee-browser-devtools-cli interaction click \
-  --selector "button[type=submit]"
+# Click submit: waits for the navigation, returns the new page's snapshot + refs.
+# A submit that stays on the page (wrong credentials, a validation error) fails with
+# "...went quiet without navigating..." after 5 s quiet; the click happened, so take a snapshot.
+ironbee-browser-devtools-cli --json interaction click \
+  --selector "button[type=submit]" \
+  --wait-for-navigation
 ```
+
+A `{{secret:…}}` reference is substituted only for the secret's bound origins and only into `interaction fill` (see [secrets](../ironbee-browser-devtools-cli/references/secrets.md)). A password typed as a literal still works and reads `[masked]` in the call's record, but it stays in the record of a `run execute` script or scenario that contains it.
+
+### Native Dialogs and New Tabs
+
+- Without configuration every `alert` / `confirm` / `prompt` is dismissed (a `confirm("Delete?")` answers Cancel). With the server on `BROWSER_DIALOG_MODE=hold`, answer it: `interaction handle-dialog --action accept` (or `dismiss`, `--prompt-text` for a prompt). The click whose handler opened the dialog does not return until it is answered or the click times out, so answer it from a second call made while the click is pending (run the click in the background), or after the click's timeout error, within `BROWSER_DIALOG_HOLD_TIMEOUT_MS` (default 60000). `BROWSER_DIALOG_MODE=accept` answers OK to all.
+- A `target=_blank` link or `window.open` stays out of reach unless the server runs with `BROWSER_FOLLOW_NEW_TABS=true`: then the new tab becomes the active one, and `navigation list-tabs` / `switch-tab --index N` / `close-tab` move between tabs.
 
 ### Select Dropdown
 

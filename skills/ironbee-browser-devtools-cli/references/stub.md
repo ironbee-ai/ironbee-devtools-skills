@@ -45,7 +45,7 @@ ironbee-browser-devtools-cli stub intercept-http-request \
 Mock HTTP responses for matching requests.
 
 ```bash
-ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> [options]
+ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> --response <json> [options]
 ```
 
 **Arguments:**
@@ -53,10 +53,7 @@ ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> [option
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--pattern` | string | Yes | - | URL glob pattern to match (picomatch) |
-| `--response` | object | No | - | `action` (fulfill|abort), `status`, `headers`, `body`, `abortErrorCode`. Or use shortcuts below. |
-| `--status` | number | No | `200` | Response status (when action=fulfill) |
-| `--headers` | object | No | - | Response headers |
-| `--body` | string | No | - | Response body |
+| `--response` | object | Yes | - | JSON (required; `--response '{}'` fulfills with the defaults): `action` (`fulfill` \| `abort`, default `fulfill`), `status` (100-599), `headers` (object of strings), `body` (string, object or array), `abortErrorCode` (with `abort`). There are no separate `--status` / `--headers` / `--body` flags: they go inside `--response`. |
 | `--delay-ms` | number | No | `0` | Delay before responding (ms) |
 | `--times` | number | No | - | Number of times to apply (-1 = infinite) |
 | `--chance` | number | No | `1` | Probability 0–1 (flaky testing). Omit = always. |
@@ -67,14 +64,12 @@ ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> [option
 # Mock API response
 ironbee-browser-devtools-cli stub mock-http-response \
   --pattern "**/api/users" \
-  --body '[{"id": 1, "name": "Test User"}]' \
-  --headers '{"Content-Type": "application/json"}'
+  --response '{"status": 200, "headers": {"Content-Type": "application/json"}, "body": [{"id": 1, "name": "Test User"}]}'
 
 # Simulate error response
 ironbee-browser-devtools-cli stub mock-http-response \
   --pattern "**/api/data" \
-  --status 500 \
-  --body '{"error": "Internal Server Error"}'
+  --response '{"status": 500, "body": {"error": "Internal Server Error"}}'
 
 # Simulate network failure (abort request)
 ironbee-browser-devtools-cli stub mock-http-response \
@@ -85,13 +80,13 @@ ironbee-browser-devtools-cli stub mock-http-response \
 ironbee-browser-devtools-cli stub mock-http-response \
   --pattern "**/api/slow" \
   --delay-ms 3000 \
-  --body '{"result": "delayed"}'
+  --response '{"body": {"result": "delayed"}}'
 
 # Mock only first 3 requests
 ironbee-browser-devtools-cli stub mock-http-response \
   --pattern "**/api/limited" \
   --times 3 \
-  --body '{"mocked": true}'
+  --response '{"body": {"mocked": true}}'
 ```
 
 ---
@@ -169,8 +164,7 @@ SESSION="--session-id mock-test"
 # Setup mock before navigation
 ironbee-browser-devtools-cli $SESSION stub mock-http-response \
   --pattern "**/api/users" \
-  --body '[{"id": 1, "name": "Test User"}]' \
-  --headers '{"Content-Type": "application/json"}'
+  --response '{"headers": {"Content-Type": "application/json"}, "body": [{"id": 1, "name": "Test User"}]}'
 
 # Navigate (will use mocked data)
 ironbee-browser-devtools-cli $SESSION navigation go-to --url "https://app.example.com"
@@ -196,8 +190,7 @@ ironbee-browser-devtools-cli $SESSION navigation go-to --url "https://app.exampl
 # Setup error mock
 ironbee-browser-devtools-cli $SESSION stub mock-http-response \
   --pattern "**/api/submit" \
-  --status 500 \
-  --body '{"error": "Server Error"}'
+  --response '{"status": 500, "body": {"error": "Server Error"}}'
 
 # Trigger form submission
 ironbee-browser-devtools-cli $SESSION interaction click --selector "#submit-btn"
@@ -251,7 +244,7 @@ ironbee-browser-devtools-cli $SESSION navigation go-to --url "https://app.exampl
 ironbee-browser-devtools-cli $SESSION content take-screenshot --name "loading-state"
 
 # Wait for completion
-ironbee-browser-devtools-cli $SESSION sync wait-for-network-idle --timeout-ms 60000
+ironbee-browser-devtools-cli $SESSION --timeout 70000 sync wait-for-network-idle --timeout-ms 60000
 
 # Screenshot after load
 ironbee-browser-devtools-cli $SESSION content take-screenshot --name "loaded-state"

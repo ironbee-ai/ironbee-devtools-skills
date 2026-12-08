@@ -1,6 +1,6 @@
 # Jira Tools
 
-Platform-agnostic shared tool domain for closing the verify-and-report loop back to Jira: take an issue (intake), attach evidence, set the outcome, and post the verification report. Registered centrally on **all six platform CLIs** (browser, node, python, backend, android, terminal) — same subcommands, same flags everywhere. MCP tool names use the underscore form (`jira_get-issue`); CLI subcommands live under the `jira` group (`jira get-issue`).
+Platform-agnostic shared tool domain for closing the verify-and-report loop back to Jira: take an issue (intake), attach evidence, set the outcome, and post the verification report. Registered centrally on **all seven platform CLIs** (browser, node, python, backend, android, ios, terminal) — same subcommands, same flags everywhere. MCP tool names use the underscore form (`jira_get-issue`); CLI subcommands live under the `jira` group (`jira get-issue`).
 
 **Availability (credential-gated):** the `jira` subcommand group exists only when `JIRA_BASE_URL` plus a usable credential are configured — Cloud basic auth (`JIRA_EMAIL` + `JIRA_API_TOKEN`) or a Server/DC personal access token (`JIRA_PAT`). No creds ⇒ the domain is never registered.
 

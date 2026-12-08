@@ -35,7 +35,7 @@ Block until a pane has produced no output for `--idle-ms` milliseconds (or until
 
 ```bash
 ironbee-terminal-devtools-cli --json sync wait-for-idle --pane-id <id>
-ironbee-terminal-devtools-cli --json sync wait-for-idle --pane-id <id> --idle-ms 1000 --timeout-ms 30000
+ironbee-terminal-devtools-cli --timeout 40000 --json sync wait-for-idle --pane-id <id> --idle-ms 1000 --timeout-ms 30000
 ```
 
 | Argument | Type | Required | Default | Description |

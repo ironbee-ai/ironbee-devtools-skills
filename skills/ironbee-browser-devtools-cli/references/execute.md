@@ -16,7 +16,7 @@ ironbee-browser-devtools-cli run execute (--code "<javascript>" | --file <path>)
 |----------|------|----------|---------|-------------|
 | `--code` | string | Yes* | - | JavaScript code (body only; do not wrap in async function). Use `await callTool(name, input, returnOutput?)` and/or `page` (browser). |
 | `--file` | string | Yes* | - | Read script body from a UTF-8 file. Mutually exclusive with `--code`; provide exactly one. |
-| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the entire execution in ms. Max: 120000. |
+| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the entire execution in ms, including awaited tool calls and `sleep`. Max: 900000. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit), whose clock starts first: keep it above the `--timeout-ms` in force, the default included (e.g. `--timeout 40000` for a 30000 wait). |
 
 \*Exactly one of `--code` or `--file` is required.
 
@@ -28,6 +28,7 @@ ironbee-browser-devtools-cli run execute (--code "<javascript>" | --file <path>)
 
 - Code runs in an async context; use `await` and `return` directly.
 - Max 50 tool calls per execution; fail-fast on first error with `failedTool` in the response.
+- **Secrets:** `{{secret:NAME.FIELD}}` references may be written in the code (e.g. as a `callTool` input value); each is resolved per nested call, against that call's real destination, and refused there if the tool is no sink (see [secrets](./secrets.md)). A credential written into the code as a literal stays in this `execute` call's own record — use a reference.
 
 **Bindings (available inside your code):**
 
@@ -47,6 +48,8 @@ ironbee-browser-devtools-cli run execute (--code "<javascript>" | --file <path>)
 
 - **Usage:** `await callTool('navigation_go-to', { url: 'https://example.com' });` or `const out = await callTool('content_get-as-text', {}, true);` — on failure `callTool` throws; response includes `failedTool` with the tool name and error.
 - **`page` (browser):** e.g. `await page.title()`, `await page.evaluate(() => document.title)`, `await page.locator('button').click()`, `await page.goto(url)`. Not available on Node platform.
+- **Navigating clicks (browser):** `await callTool('interaction_click', { selector: 'e7', waitForNavigation: true }, true)` returns the new page's ARIA snapshot + refs; refs from the previous page are refused after it. A navigation done through `page` (`page.locator(...).click()`, `page.goto`) returns no snapshot — take one with `a11y_take-aria-snapshot`.
+- **Nested browser calls behave like top-level ones:** each nested browser `callTool` first exports the page's pending OpenTelemetry spans and logs (see [o11y](./o11y.md#opentelemetry-in-the-page)).
 
 **Examples:**
 
@@ -71,7 +74,7 @@ ironbee-browser-devtools-cli --json run execute --code "return await page.title(
 
 Response includes:
 
-- `toolCalls` — the complete, ordered list of every nested `callTool` invocation. Each entry always has `name` plus per-call timing (`startTime`, `endTime`, `duration` in ms); `output` is present only when the call used `returnOutput: true`; composite calls (`scenario-run`) expose the inner run's `toolCalls` under `children` (recursively).
+- `toolCalls` — the complete, ordered list of every nested `callTool` invocation. Each entry always has `name` plus per-call timing (`startTime`, `endTime`, `duration` in ms); `output` is present only when the call used `returnOutput: true`; `failed: true` marks the call that threw (absent on success); composite calls (`scenario-run`) expose the inner run's `toolCalls` under `children` (recursively).
 - `logs` — captured `console.log` / `warn` / `error`.
 - `result` — the code's return value (JSON-safe; undefined on error or when nothing is returned).
 - `error` and optionally `failedTool` (`{ name, error }`) on failure — partial `toolCalls` / `logs` are still returned.
