@@ -55,6 +55,8 @@ ironbee-browser-devtools-cli --json o11y get-web-vitals --include-debug
 
 ## OpenTelemetry Integration
 
+With `OTEL_ENABLE=true` the browser platform runs an OpenTelemetry SDK in the page's **top frame** (iframes send nothing): spans for page loads, interactions and fetch/XHR calls, plus log records for `console.*` output and uncaught errors, all carrying the session's trace context. Before every browser tool call — a call nested in `run execute` / `scenario-run` included — the page exports what it holds, so a call that replaces the page (navigating right after a sign-in) does not lose the previous page's last batch. Read them back with `o11y get-trace` / `get-trace-logs` (below). See [o11y](../ironbee-browser-devtools-cli/references/o11y.md#opentelemetry-in-the-page).
+
 ### Trace Context
 Browser DevTools MCP can inject and extract W3C Trace Context headers:
 - `traceparent`: Contains trace-id, span-id, and trace flags
@@ -120,9 +122,9 @@ ironbee-python-devtools-cli --session-id pyapp --json o11y get-http-requests
 
 This closes the loop end-to-end: pin one trace id in the browser session (frontend → backend requests) AND in the backend process (backend → downstream egress), then search your observability platform by that id.
 
-### Reading traces back (`o11y get-trace` / `get-session-traces`)
+### Reading traces and logs back (`o11y get-trace` / `get-session-traces` / `get-trace-logs` / `get-session-logs`)
 
-Instead of leaving the CLI to search a UI, read the spans back from the IronBee platform. Both tools exist on **all six** platform CLIs (terminal included — they query the platform API, not the platform session) and need a credential: `SERVICE_OAUTH_TOKEN` (personal access token) or `SERVICE_API_KEY` (shared account key).
+Instead of leaving the CLI to search a UI, read the spans — and the log records (browser console output, app logs) — back from the IronBee platform. The four tools exist on **all seven** platform CLIs (terminal and ios included — they query the platform API, not the platform session) and need a credential: `SERVICE_OAUTH_TOKEN` (personal access token) or `SERVICE_API_KEY` (shared account key).
 
 ```bash
 # Pin, drive the app, then read every span recorded under that trace
@@ -139,6 +141,10 @@ ironbee-backend-devtools-cli --json o11y get-trace --service-name payments --min
 # Everything recorded under one IronBee session (the id is implicit only when an
 # orchestrator injects _metadata; pass it explicitly from a plain CLI)
 ironbee-backend-devtools-cli --json o11y get-session-traces --session-id 8a1f…
+
+# The log records of the same trace: errors only, or by text
+ironbee-browser-devtools-cli --json o11y get-trace-logs --min-severity-number 17 --wait-ms 10000
+ironbee-backend-devtools-cli --json o11y get-session-logs --session-id 8a1f… --body-contains "timeout"
 ```
 
 `get-trace` defaults to the trace the call is already correlated to, then to the session pin, so the usual call takes no arguments. Spans are ingested asynchronously — use `--wait-ms` right after an action instead of retrying by hand. Results are a **flat**, start-time-ordered page: rebuild the waterfall from `parentSpanId`, page with `--limit` / the returned `nextOffset`, and read `services[]` / `errorCount` for the summary.
@@ -198,6 +204,8 @@ ironbee-browser-devtools-cli $SESSION interaction click --selector "#api-call"
 | `OTEL_EXPORTER_TYPE` | Export destination | `none` |
 | `OTEL_EXPORTER_HTTP_URL` | Collector endpoint | - |
 | `OTEL_EXPORTER_HTTP_HEADERS` | Auth headers | - |
+| `OTEL_LOGS_ENABLE` | Also export the page's console output and uncaught errors as OTel log records | `true` |
+| `OTEL_HTTP_PAYLOAD_CAPTURE_ENABLE` | Put request/response headers and bodies (redacted, capped) on the page's fetch/XHR client spans | `true` |
 
 ### Exporter Types
 

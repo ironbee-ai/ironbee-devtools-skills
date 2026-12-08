@@ -1,6 +1,6 @@
 # Linear Tools
 
-Platform-agnostic shared tool domain for closing the verify-and-report loop back to Linear — the second issue tracker, mirroring the `jira` domain tool-for-tool. Registered centrally on **all six platform CLIs** (browser, node, python, backend, android, terminal) — same subcommands, same flags everywhere. MCP tool names use the underscore form (`linear_get-issue`); CLI subcommands live under the `linear` group (`linear get-issue`).
+Platform-agnostic shared tool domain for closing the verify-and-report loop back to Linear — the second issue tracker, mirroring the `jira` domain tool-for-tool. Registered centrally on **all seven platform CLIs** (browser, node, python, backend, android, ios, terminal) — same subcommands, same flags everywhere. MCP tool names use the underscore form (`linear_get-issue`); CLI subcommands live under the `linear` group (`linear get-issue`).
 
 **Availability (credential-gated):** the `linear` subcommand group exists only when `LINEAR_API_KEY` is set. `LINEAR_OAUTH=true` sends the key as `Authorization: Bearer <key>` (an OAuth2 access token); otherwise it is sent raw (a personal API key — Linear's personal keys use no `Bearer` prefix). `LINEAR_BASE_URL` defaults to the public GraphQL endpoint (`https://api.linear.app/graphql`) and rarely needs overriding — Linear is cloud-only SaaS. No key ⇒ the domain is never registered. `jira` and `linear` are independent — either, both, or neither can be enabled.
 
