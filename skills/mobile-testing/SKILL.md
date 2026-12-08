@@ -37,7 +37,7 @@ There is no assert tool. Trigger an action, then read raw observations and judge
 | Network | `o11y get-http-requests`, `stub`, trace-id pin, `sync wait-for-network-idle` | none: no capture, no stubs, no trace-id pin |
 | Device-only tools | `settings set-network` / `set-animations`, `app broadcast` | `device set-posture`, `notification push`, `settings reset-keychain` |
 
-One session per device on both: a second IronBee session is refused (`device list-targets` shows `inUseBy`); `device connect --take-over` is only for when the user says the other session is gone. The first iOS connect builds and starts the XCUITest runner, which can outlast the CLI's default 30 s `--timeout`: pass a larger global `--timeout` on `device connect`.
+One session per device on both: a second IronBee session is refused (`device list-targets` shows `inUseBy`); `device connect --take-over` is only for when the user says the other session is gone. An Android `managed` connect boots the AVD and the first iOS connect builds and starts the XCUITest runner: both can outlast the CLI's default 30 s `--timeout`, so pass a larger global `--timeout` on `device connect` (above the tool's own `--timeout-ms`).
 
 ## Capabilities
 
@@ -46,7 +46,7 @@ One session per device on both: a second IronBee session is refused (`device lis
 # Android
 ironbee-android-devtools-cli --json device list-targets
 ironbee-android-devtools-cli device connect --serial emulator-5554
-ironbee-android-devtools-cli device connect --launch-mode managed --avd-name Pixel_7_API_34
+ironbee-android-devtools-cli --timeout 180000 device connect --launch-mode managed --avd-name Pixel_7_API_34 --timeout-ms 170000
 ironbee-android-devtools-cli device launch-app --package-name com.example.app
 ironbee-android-devtools-cli device terminate-app            # the app this session launched
 ironbee-android-devtools-cli device disconnect
@@ -86,7 +86,7 @@ ironbee-ios-devtools-cli interaction back
 ironbee-ios-devtools-cli interaction deep-link --uri "myapp://product/42"
 ```
 
-`input-text` replaces the field's text by default and reads it back (`verified`); `--append` inserts at the cursor instead. Gestures: `interaction drag`, `pinch`, `multi-finger-tap` on both platforms.
+`input-text` replaces the field's text by default and reads it back (`verified`); `--append` inserts at the cursor instead. On iOS that holds only when the field is given as `--ref` / `--identifier` / `--label`: with no target, or with `--x` / `--y`, the text is added to what the field holds and not read back. Gestures: `interaction drag`, `pinch`, `multi-finger-tap` on both platforms.
 
 ### Synchronize
 ```bash
@@ -215,6 +215,6 @@ ironbee-android-devtools-cli $SESSION --json sync wait-for --text "Add to cart"
 5. **Check for alerts** (`alert get`) when an action seems to have no effect: a permission prompt blocks the app.
 6. **Terminate the app** (`device terminate-app`) to reset state between trigger-and-verify cycles; `app clear-data` resets it fully.
 7. **Treat emulator/simulator perf as comparative only** — `o11y get-perf-metrics` numbers are not real-device representative.
-8. **Disconnect** when done: on Android `managed` mode shuts the AVD down and `attach` leaves it running; settings the session changed are put back.
+8. **Disconnect** when done: on Android `managed` mode shuts the AVD down and `attach` leaves it running, and the settings the session changed are put back. iOS puts no setting back: reset appearance (`light`), text size (`large`) and the simulated location (`settings set-location --clear`) yourself.
 9. **Batch long flows** with `run execute --code "..."` and `callTool()` to cut round-trips (only `callTool` is available — no `page`).
 10. **Credentials:** no mobile tool accepts a `{{secret:…}}` reference (no mobile tool is a secret sink), so text typed into a field is sent as given; `secrets list` still shows what the run carries.
