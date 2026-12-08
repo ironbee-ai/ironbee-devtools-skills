@@ -2,21 +2,21 @@
 
 HTTP / gRPC / GraphQL / WebSocket protocol surface, OpenAPI contract lookup, gRPC service discovery, session-scoped state (cookie jar, default headers, default gRPC metadata) and replay.
 
-**Base request fields shared by `http`, `grpc`, `grpc-describe`, `graphql`, `replay`, `websocket-open`:**
+**Base request fields shared by `http`, `grpc`, `grpc-describe`, `graphql`, `replay`, `websocket-open`** (each tool takes all five flags, but not every one has an effect everywhere, as the rows say):
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `--timeout-ms` | number | No | `30000` | Total request timeout in ms. |
-| `--retries` | object | No | - | JSON: `{"attempts":<n>,"delayMs":<n>,"retryOn":["5xx","network","timeout"]}` (`attempts` and `retryOn` required). |
-| `--auth` | object | No | - | JSON, one of `{"kind":"bearer","token":"..."}`, `{"kind":"basic","username":"...","password":"..."}`, `{"kind":"apiKey","placement":"header"\|"query","name":"...","value":"..."}`, `{"kind":"none"}`. |
+| `--timeout-ms` | number | No | `30000` | Total request timeout in ms, retries included. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
+| `--retries` | object | No | - | JSON: `{"attempts":<n>,"delayMs":<n>,"retryOn":["5xx","network","timeout"]}` (`attempts` and `retryOn` required). Applies to `http`, `graphql` and `replay` only; `grpc`, `grpc-describe` and `websocket-open` ignore it. |
+| `--auth` | object | No | - | JSON, one of `{"kind":"bearer","token":"..."}`, `{"kind":"basic","username":"...","password":"..."}`, `{"kind":"apiKey","placement":"header"\|"query","name":"...","value":"..."}`, `{"kind":"none"}`. An `apiKey` with `placement:"query"` applies to `http`, `graphql` and `replay` only: `websocket-open` and gRPC drop it (use `"header"` there). |
 | `--trace-id` | string | No | (see description) | Trace id for this call. Precedence: `--trace-id` > `_metadata.traceId` from the MCP client > session pin (`o11y set-trace-context` / `new-trace-id`) > random. |
-| `--tls` | object | No | - | JSON: `{"insecure":true}` skips certificate validation (dev only). On `grpc` / `grpc-describe` it opens a plaintext channel instead. |
+| `--tls` | object | No | - | JSON: `{"insecure":true}` skips certificate validation (dev only). On `grpc` / `grpc-describe` it opens a plaintext channel instead. No effect on `replay`: put `-k` in the curl command. |
 
 **Flag shapes.** Object params (`--headers`, `--query`, `--body`, `--auth`, `--proto-source`, `--source`, `--metadata`, ...) are one JSON-valued flag, never split. Array params (`--subprotocols`, `--header-names`, `--metadata-names`, `--names`, `--client-messages`) are **variadic**: repeated tokens (`--header-names authorization x-tenant-id`), each sent as a raw string with no JSON parsing. An array of objects (`set-cookies --cookies`, and `grpc --client-messages` when the messages are objects) cannot be built from the CLI: call the tool through MCP or `run execute`.
 
 **Boolean flag convention.** Fields typed `z.boolean().optional()` upstream are a single CLI switch (e.g. `--follow-redirects`): passing it sends `true`, omitting it sends nothing and the server applies its default (shown in the `Default` column). **`--no-<flag>` is NOT registered.** To send `false` (e.g. to turn off the cookie jar or default headers for one call), call via MCP or `run execute`.
 
-**4xx / 5xx, gRPC non-OK status and GraphQL `errors` are normal results, not errors.** The `error` field is populated by transport-level failures and by a request the run refused to send. On `http` / `graphql` / `replay` its `code` is one of `NETWORK` / `TIMEOUT` / `DNS` / `TLS` / `ABORT` / `BLOCKED`. The per-tool sections list the codes of the other tools.
+**4xx / 5xx, gRPC non-OK status and GraphQL `errors` are normal results, not errors.** The `error` field is populated by transport-level failures and by a request the run refused to send. On `http` / `graphql` / `replay` its `code` is one of `NETWORK` / `TIMEOUT` / `DNS` / `TLS` / `ABORT` / `BLOCKED`. On `grpc` a transport failure is a non-OK `status` instead (see [grpc](#grpc)), so check `status` there, not only `error`. The per-tool sections list the codes of the other tools.
 
 ## Network rules
 
@@ -32,7 +32,7 @@ HTTP / gRPC / GraphQL / WebSocket protocol surface, OpenAPI contract lookup, gRP
 
 `log_*` sources are not covered: they shell out to `docker` / `kubectl`, whose endpoints are local tool configuration.
 
-**Egress proxy (`BACKEND_PROXY_SERVER`).** When set to an `http://host[:port]` proxy, every HTTP, WebSocket and gRPC connection (and an OpenAPI document URL) goes through it as a CONNECT tunnel, plain HTTP and loopback targets included: there is no bypass list (gRPC alone still skips what `no_grpc_proxy` / `no_proxy` name). A proxy that refuses the CONNECT surfaces as `error.code: "NETWORK"` carrying its status. `db connect` stays direct.
+**Egress proxy (`BACKEND_PROXY_SERVER`).** When set to an `http://host[:port]` proxy, every HTTP, WebSocket and gRPC connection (and an OpenAPI document URL) goes through it as a CONNECT tunnel, plain HTTP and loopback targets included: there is no bypass list (gRPC alone still skips what `no_grpc_proxy` / `no_proxy` name). For HTTP and WebSocket a proxy that refuses the CONNECT surfaces as `error.code: "NETWORK"` carrying its status; for gRPC it is the `UNAVAILABLE` status of any other unreachable target (see [grpc](#grpc)). `db connect` stays direct.
 
 **Target shapes.** No client opens a Unix socket by path, whatever the allowlist says. `websocket-open` accepts only `ws:` / `wss:` URLs (any other scheme throws). `grpc` / `grpc-describe` accept `host[:port]`, `dns:host[:port]` or `dns:///host[:port]`; `unix:`, `unix-abstract:`, `ipv4:` / `ipv6:`, a `dns://resolver/` authority or a path return `error.code: "INVALID_TARGET"`.
 
@@ -76,7 +76,7 @@ ironbee-backend-devtools-cli request http --url <url> --method <method> [options
 - `{"kind":"binary","filePath":"...","mimeType":"...","sizeBytes":<n>}` for a body over `--response-body-max-bytes` or a non-text type. `sizeBytes` is the size of that file, which differs from the wire size when a seeded secret's value in it was masked.
 - `{"kind":"stream","events":[{"event":"...","data":"...","id":"...","ts":<ms>}]}` with `--expect-stream`
 
-**Secret references.** Accepted. The secret must be bound to the host of `--url`, and a plain `http://` URL to a non-loopback host is refused (`... will not be sent to <host> over http — use https`). Write the reference where the credential goes: a `--headers` value, the `--auth` token, a `--body` field. Only `generic` secrets can be written here.
+**Secret references.** Accepted. The secret must be bound to the host of `--url`, and a plain `http://` URL to a non-loopback host is refused (`... will not be sent to <host> over http — use https`). Write the reference where the credential goes: a `--headers` value, the `--auth` token, a `--body` field. Only `generic` secrets can be written here. A request carrying a resolved secret does not follow a 3xx to a host the secret is not bound to, or to plain `http` on a non-loopback host: the 3xx comes back with `error.code: "BLOCKED"` (`redirect to <host> not followed`).
 
 ```bash
 ironbee-backend-devtools-cli --json request http --url "https://api.example.com/me" --method GET \
@@ -107,7 +107,7 @@ ironbee-backend-devtools-cli request grpc --target <host:port> --service <fqn> -
 | `--max-receive-bytes` | number | No | `4194304` (4 MiB) | Per-message receive cap. |
 | `--max-send-bytes` | number | No | `4194304` (4 MiB) | Per-message send cap. |
 | `--compression` | enum | No | `identity` | `identity` / `gzip` / `deflate` (sets `grpc-encoding`). |
-| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields. One `--timeout-ms` deadline covers reflection and the call together. |
+| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields. One `--timeout-ms` deadline covers reflection and the call together. `--retries` and an `apiKey` with `placement:"query"` have no effect here. |
 
 **Proto sources (`--proto-source`, shared with `grpc-describe`):**
 
@@ -120,6 +120,8 @@ ironbee-backend-devtools-cli request grpc --target <host:port> --service <fqn> -
 The reflection call carries the same metadata as the call it serves, so a server that guards its methods and its reflection the same way accepts both.
 
 **Output:** `status` (`code`, `codeName`, `message`), `response` (unary / client-stream) or `responses[]` (server-stream / bidi), `initialMetadata`, `trailers`, `timing` (`totalMs`, `ttfbMs`), `traceId`, `appliedDefaultMetadata`, and `error` when set. A non-OK `status.code` (e.g. `NOT_FOUND`, `INVALID_ARGUMENT`) is a normal result.
+
+**Transport failures come back in `status`, not `error`.** With `files` / `descriptor` descriptors, an unreachable target (connection refused, DNS, TLS, a proxy that refuses the tunnel) returns `status.code: 14` / `codeName: "UNAVAILABLE"` (or `4` / `DEADLINE_EXCEEDED` when the deadline ran out) and no `error`. With `reflection` the reflection call fails first: `error.code: "REFLECTION_UNAVAILABLE"` (or `REFLECTION_DEADLINE_EXCEEDED`) and `status.code: -1`.
 
 **`error.code` values:** `BLOCKED`, `INVALID_TARGET`, `PROTO_LOAD_FAILED`, `SERVICE_NOT_FOUND`, `METHOD_NOT_FOUND`, `METHOD_DEFINITION_MISSING`, `STREAMING_MODE_UNKNOWN`, and for reflection `REFLECTION_NOT_SUPPORTED` (the server registers neither reflection version), `REFLECTION_SYMBOL_NOT_FOUND`, `REFLECTION_TOO_LARGE`, `REFLECTION_STREAM_CLOSED`, `REFLECTION_ERROR`, or `REFLECTION_<STATUS>` for a failed reflection call (`REFLECTION_UNAVAILABLE`, `REFLECTION_UNAUTHENTICATED`, ...). With `error` set, `status.code` is `-1`.
 
@@ -142,7 +144,7 @@ ironbee-backend-devtools-cli request grpc-describe --proto-source <json> [--targ
 | `--service` | string | No | (all services) | Fully-qualified service name. When set, only this service is returned, with its message and enum shapes. |
 | `--metadata` | object | No | - | JSON gRPC metadata for the reflection call. |
 | `--use-default-metadata` | boolean | No | server `true` | Merge the target's default metadata into the reflection call. Switch only. |
-| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields (used by the reflection call). |
+| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields (used by the reflection call). `--retries` and an `apiKey` with `placement:"query"` have no effect here. |
 
 **Output:** `services[]` (`name`, `methods[]` with `name`, `requestType`, `responseType`, `streamingMode`), `messages` (type name → fields with `name`, `type`, `repeated?`, `optional?`, `oneof?`), `enums` (type name → value names), `truncated` (the shapes reached were capped), and `error` when set: `TARGET_REQUIRED`, `INVALID_TARGET`, `BLOCKED`, `PROTO_LOAD_FAILED`, `SERVICE_NOT_FOUND`, or a `REFLECTION_*` code as on `grpc`. With reflection and no `--service`, the server's services are listed first (the reflection service itself excluded).
 
@@ -238,7 +240,7 @@ ironbee-backend-devtools-cli request graphql --url <url> --query <gql> [options]
 
 **Output:** `data`, `errors[]` (`message`, `path?`, `extensions?`), `extensions`, `httpStatus`, `timing` (`totalMs`, `ttfbMs`), `traceId`, `appliedDefaultHeaders`, and `error` when set (same codes as `http`).
 
-**Secret references.** Accepted, same rules as [`http`](#http): bound to the host of `--url`, `https` unless loopback; write it in `--headers`, `--auth` or `--variables`.
+**Secret references.** Accepted, same rules as [`http`](#http): bound to the host of `--url`, `https` unless loopback, and no redirect to a host the secret is not bound to (`BLOCKED`); write it in `--headers`, `--auth` or `--variables`.
 
 ---
 
@@ -257,7 +259,7 @@ ironbee-backend-devtools-cli request replay --source <json> [options]
 | `--new-trace-id` | boolean | No | server `true` | Switch only: passing it and omitting it both mean `true`, which drops a `--trace-id` you pass (the replay takes `_metadata.traceId`, the session pin or a random id). To keep `--trace-id`, send `newTraceId: false` via MCP / `run execute`. |
 | `--use-cookie-jar` | boolean | No | server `true` | Cookie jar control. Switch only. |
 | `--use-default-headers` | boolean | No | server `true` | Default header merge. Switch only. |
-| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields. |
+| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields. `--tls` has no effect: put `-k` in the curl command to skip certificate validation. |
 
 **Output:** the `http` output plus `replayedFrom` (`kind`) and `parseWarnings[]` (unknown curl flags, unsupported HAR fields). `error.code` includes `BLOCKED`.
 
@@ -286,7 +288,7 @@ ironbee-backend-devtools-cli request websocket-open --url <ws-url> [options]
 | `--include-control-frames` | boolean | No | server `false` | Switch: buffer ping / pong frames too. |
 | `--idle-timeout-ms` | number | No | `300000` (5 min) | Auto-close after this long without `send` / `receive`. `0` disables. |
 | `--max-lifetime-ms` | number | No | `3600000` (1 h) | Hard cap. `null` disables it, which only MCP / `run execute` can send. |
-| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields. `traceparent` goes on the upgrade request only. |
+| `--timeout-ms`, `--retries`, `--auth`, `--trace-id`, `--tls` | | | | Base request fields. `traceparent` goes on the upgrade request only. `--retries` and an `apiKey` with `placement:"query"` have no effect here. |
 
 **Output:** `connectionId`, `state`, `upgrade` (`httpStatus`, `selectedSubprotocol?`, `extensions`, `headers`), `timing` (`dnsMs`, `connectMs`, `tlsMs`, `upgradeMs`, `totalMs`), `traceId`, `appliedDefaultHeaders`, and `error` when set (`NETWORK` / `TIMEOUT` / `TLS` / `UPGRADE_FAILED` / `ABORT`). A host outside `BACKEND_ALLOWED_DOMAINS` throws instead.
 
@@ -383,7 +385,7 @@ Default headers apply to `http`, `graphql`, `replay`, the OpenAPI document fetch
 
 ## set-default-headers
 
-Set host-scoped default headers (exact host match, scheme-independent; no subdomain wildcards). Auth tokens stay scoped to the host you pin them to.
+Set host-scoped default headers (exact host match, scheme-independent; no subdomain wildcards). Auth tokens stay scoped to the host you pin them to. The host is matched against the request URL's host as `URL.host` gives it, which includes `:port` when the port is not the scheme's default: `--host localhost` does not apply to `http://localhost:3000`, `--host localhost:3000` does.
 
 ```bash
 ironbee-backend-devtools-cli request set-default-headers --host <host> --headers <json> [--replace]
@@ -391,11 +393,18 @@ ironbee-backend-devtools-cli request set-default-headers --host <host> --headers
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `--host` | string | Yes | - | Exact host (e.g. `api.example.com`). |
+| `--host` | string | Yes | - | Exact host, with `:port` when the URL has a non-default one (e.g. `api.example.com`, `localhost:3000`). |
 | `--headers` | object | Yes | - | JSON header map. Case is preserved as written. |
 | `--replace` | boolean | No | server `false` | Switch: discard the headers **you** set for the host and store this call's instead. Omit to merge (case-insensitive, later set wins). Pre-seeded headers are untouched either way. |
 
 **Output:** `host` and `headers`: **your own** store for the host after this call, not the set a request sends (that is this map layered over any pre-seeded headers).
+
+```bash
+# A local server on a non-default port: the port is part of the host
+ironbee-backend-devtools-cli request set-default-headers --host "localhost:3000" \
+  --headers '{"Authorization":"Bearer dev-token"}'
+ironbee-backend-devtools-cli --json request http --url "http://localhost:3000/api/me" --method GET
+```
 
 ---
 

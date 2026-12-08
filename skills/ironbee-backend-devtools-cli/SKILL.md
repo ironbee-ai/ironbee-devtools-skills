@@ -59,7 +59,7 @@ ironbee-backend-devtools-cli --json db query --connection main --sql 'SELECT id,
 | `--json` | Output as JSON (recommended for AI) | `false` |
 | `--quiet` | Suppress log messages | `false` |
 | `--verbose` | Enable debug output | `false` |
-| `--timeout <ms>` | Operation timeout | `30000` |
+| `--timeout <ms>` | How long the CLI waits for a tool's answer (`0` = no limit). Raise it above any longer tool wait (`--timeout-ms`, `--wait-ms`): when it runs out the CLI fails with "The operation was aborted due to timeout" while the daemon finishes the call | `30000` |
 
 **AI Agent Recommended:**
 
@@ -85,7 +85,7 @@ ironbee-backend-devtools-cli --json --quiet --session-id "verify-session" <comma
 
 ## Key concepts
 
-**4xx / 5xx and gRPC non-OK status are normal results, not errors.** The response `error` field is populated by transport-level failures and by a request the run refused to send: on `request http` / `graphql` / `replay` its `code` is `NETWORK` / `TIMEOUT` / `DNS` / `TLS` / `ABORT` / `BLOCKED`. The agent decides whether a given result counts as a failure for its task.
+**4xx / 5xx and gRPC non-OK status are normal results, not errors.** The response `error` field is populated by transport-level failures and by a request the run refused to send: on `request http` / `graphql` / `replay` its `code` is `NETWORK` / `TIMEOUT` / `DNS` / `TLS` / `ABORT` / `BLOCKED`. `request grpc` reports a transport failure in `status` instead: an unreachable target is `status.code: 14` (`UNAVAILABLE`, or `4` `DEADLINE_EXCEEDED`) with no `error`, except with `--proto-source '{"kind":"reflection"}'`, where it is `error.code: "REFLECTION_UNAVAILABLE"`. The agent decides whether a given result counts as a failure for its task.
 
 **Read the contract first.** When the API publishes an OpenAPI / Swagger document, read it with `request openapi-list-operations` (the index) and `request openapi-get-operation` (one operation, `$ref`s followed) instead of fetching it with `request http`: the document stays out of the conversation and only the operations you exercise come into it. For gRPC, `request grpc-describe` lists services, methods and message shapes; `--proto-source '{"kind":"reflection"}'` needs no `.proto` files, only a server that exposes reflection.
 
@@ -95,7 +95,7 @@ ironbee-backend-devtools-cli --json --quiet --session-id "verify-session" <comma
 
 **Cookie jar** is shared across HTTP requests within a session (RFC 6265 host/path scoping). Login flows work transparently — the jar captures `Set-Cookie`; `request list-cookies` inspects it, `request clear-cookies` drops entries, `request set-cookies` seeds it (an array of objects, so call it through `run execute`).
 
-**Host-scoped default headers / target-scoped gRPC metadata** merge into every matching call: `request set-default-headers`, `request set-default-metadata`. Auth tokens stay scoped to the host/target you pinned them to. The embedding environment may have **pre-seeded** default headers for a host: they apply underneath yours, `request list-default-headers` shows them, and you cannot replace or clear them. `appliedDefaultHeaders` in each response lists the defaults that actually went on the wire.
+**Host-scoped default headers / target-scoped gRPC metadata** merge into every matching call: `request set-default-headers`, `request set-default-metadata`. Auth tokens stay scoped to the host/target you pinned them to. A default-header host includes a non-default port (`localhost:3000`). The embedding environment may have **pre-seeded** default headers for a host: they apply underneath yours, `request list-default-headers` shows them, and you cannot replace or clear them. `appliedDefaultHeaders` in each response lists the defaults that actually went on the wire.
 
 **Run secrets.** A run may be seeded with secrets the agent can use but never see. `secrets list` gives each secret's `{{secret:NAME.FIELD}}` reference; write it in place of the value into `request http`, `request graphql`, `request websocket-open`, `request websocket-send` or `db connect`. It is substituted only for the secret's bound hosts; any other use (another tool such as `request grpc` or `request replay`, an unbound host, plain `http` to a non-loopback host) is refused with a tool error. `run execute` code and scenario arguments may carry a reference to one of those five tools. `headers` secrets are applied to requests automatically and have no reference. See [secrets](./references/secrets.md).
 

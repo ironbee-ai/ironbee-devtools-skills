@@ -34,7 +34,7 @@ ironbee-backend-devtools-cli db connect --name <name> --type <enum> (--connectio
 
 **Output:** `name`, `type`, `allowWrites`, `replaced`, `serverVersion`, `serverExtra?`.
 
-**Connection-string shape (Postgres / MySQL).** The host must come from the URI's authority, and no form that names a Unix socket opens: a leading-`/` socket directory, a `socket:` scheme, a host that is a path once decoded (`%2F…`, or a `host=/…` parameter), a `socketPath` parameter, a `host` parameter on MySQL, a URI with no host, a host with characters outside letters, digits, `.`, `-`, `_`, `:` and brackets, and any string that is not an absolute URI (a libpq `key=value` string included). Each is refused with a tool error that names the shape. SQLite is a local file and is exempt.
+**Connection-string shape (Postgres / MySQL).** On MySQL the host comes from the URI's authority alone: any `host` parameter is refused. On Postgres a `?host=` parameter that is not a path replaces the authority's host (the last non-empty one wins, as `pg` reads it), and that host is the one checked against the allowlist and dialled. No form that names a Unix socket opens: a leading-`/` socket directory, a `socket:` scheme, a host that is a path once decoded (`%2F…`, or a `host=/…` parameter), a `socketPath` parameter, a URI with no host, a host with characters outside letters, digits, `.`, `-`, `_`, `:` and brackets, and any string that is not an absolute URI (a libpq `key=value` string included). Each is refused with a tool error that names the shape. SQLite is a local file and is exempt.
 
 **Network.** When `BACKEND_ALLOWED_DOMAINS` is set, the connection-string host must match it or `connect` throws (see the allowlist table in [request.md](./request.md#network-rules)). `BACKEND_PROXY_SERVER` does not apply: `pg` and `mysql2` dial the database over a direct TCP connection.
 
@@ -282,6 +282,6 @@ ironbee-backend-devtools-cli db run-script --connection <name> --sql <sql> [--ti
 |----------|------|----------|---------|-------------|
 | `--connection` | string | Yes | - | Open connection (must allow writes). |
 | `--sql` | string | Yes | - | Multi-statement SQL body, separated by `;`. |
-| `--timeout-ms` | number | No | `60000` | Whole-script timeout. |
+| `--timeout-ms` | number | No | `60000` | Whole-script timeout. The CLI stops waiting after its global `--timeout` (default `30000`): raise that above `--timeout-ms` for a long script (`ironbee-backend-devtools-cli --timeout 70000 db run-script …`). |
 
 **Output:** `statementCount` (a best-effort split on `;`), `inTransaction`. Assert on the effect with `query`, not on the count.
