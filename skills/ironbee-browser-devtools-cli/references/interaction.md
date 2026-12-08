@@ -327,9 +327,10 @@ ironbee-browser-devtools-cli interaction handle-dialog --action <accept|dismiss>
 
 ```bash
 # The click whose handler opened the dialog does not return until the dialog is answered
-# (or the click times out): answer it from a second call while the click is pending
+# (or the click times out): answer it from a second call while the click is pending.
+# handle-dialog does not wait for a dialog ("no dialog is open" until it opens), so retry it.
 ironbee-browser-devtools-cli interaction click --selector "#delete" &
-ironbee-browser-devtools-cli --json interaction handle-dialog --action accept
+until ironbee-browser-devtools-cli --json interaction handle-dialog --action accept; do sleep 0.5; done
 wait
 ```
 

@@ -69,7 +69,7 @@ ironbee-terminal-devtools-cli --json pty run --command "npm test"
 | `--json` | Output as JSON (recommended for AI) | `false` |
 | `--quiet` | Suppress log messages | `false` |
 | `--verbose` | Enable debug output | `false` |
-| `--timeout <ms>` | How long the CLI waits for a tool's answer (`0` = no limit). Raise it above any longer tool wait (`--timeout-ms`, `--wait-ms`): when it runs out the CLI fails with "The operation was aborted due to timeout" while the daemon finishes the call | `30000` |
+| `--timeout <ms>` | How long the CLI waits for a tool's answer (`0` = no limit). Keep it above the tool wait in force (`--timeout-ms`, `--wait-ms`), a tool's default included, since a 30000 default would otherwise be cut first: when it runs out the CLI fails with "The operation was aborted due to timeout" while the daemon finishes the call | `30000` |
 
 **AI Agent Recommended:**
 

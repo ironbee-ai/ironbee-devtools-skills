@@ -6,7 +6,7 @@ HTTP / gRPC / GraphQL / WebSocket protocol surface, OpenAPI contract lookup, gRP
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `--timeout-ms` | number | No | `30000` | Total request timeout in ms, retries included. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
+| `--timeout-ms` | number | No | `30000` | Total request timeout in ms, retries included. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit), whose clock starts first: keep it above the `--timeout-ms` in force, the default included (e.g. `--timeout 40000` for a 30000 wait). |
 | `--retries` | object | No | - | JSON: `{"attempts":<n>,"delayMs":<n>,"retryOn":["5xx","network","timeout"]}` (`attempts` and `retryOn` required). Applies to `http`, `graphql` and `replay` only; `grpc`, `grpc-describe` and `websocket-open` ignore it. |
 | `--auth` | object | No | - | JSON, one of `{"kind":"bearer","token":"..."}`, `{"kind":"basic","username":"...","password":"..."}`, `{"kind":"apiKey","placement":"header"\|"query","name":"...","value":"..."}`, `{"kind":"none"}`. An `apiKey` with `placement:"query"` applies to `http`, `graphql` and `replay` only: `websocket-open` and gRPC drop it (use `"header"` there). |
 | `--trace-id` | string | No | (see description) | Trace id for this call. Precedence: `--trace-id` > `_metadata.traceId` from the MCP client > session pin (`o11y set-trace-context` / `new-trace-id`) > random. |

@@ -274,7 +274,7 @@ ironbee-browser-devtools-cli default scenario-run --name checkout-smoke --refres
 | `--name` | string | Yes | - | Scenario to run. Resolved project-first, then global. |
 | `--args` | object | No | `{}` | JSON parameterization exposed to script steps as the `args` binding. When the scenario declares `params`, it is validated against them (defaults applied, required enforced, declared types shallow-checked); otherwise passed through opaquely. **Latched at fresh-run start — ignored on resume.** |
 | `--param` | array | No | - | CLI ergonomics: **repeatable** `key=value` pairs. Each value is coerced to the matching declared param's `type` and merged over `args` (`param` overrides `args` per key). `--param origin=JFK --param count=3`. A malformed pair (no `=`) or a coercion failure rejects the run before any step. |
-| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the whole run, in ms. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
+| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the whole run, in ms. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit), whose clock starts first: keep it above the `--timeout-ms` in force, the default included (e.g. `--timeout 40000` for a 30000 wait). |
 | `--resume` | boolean | No | `false` | Continue this scenario's paused run **in this session**, from the pending step. Switch only — pass the flag to send `true`. |
 | `--resume-output` | any | No | - | The completed `llm-action`'s output. JSON-parsed with a raw-string fallback: a plain object (or a JSON-object string) is shallow-merged into `ctx`; anything else lands at `ctx._resume`. |
 | `--cache` | object | No | - | JSON: freeze the just-resolved `llm-action`'s realization — `{"script":"…","resolvedCommit":"…","coveredPaths":["src/x.ts"],"resolvedAt":"…"}`. Only `script` is required. |
@@ -389,7 +389,7 @@ ironbee-browser-devtools-cli default flush [--timeout-ms <ms>]
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `--timeout-ms` | number | No | `30000` | Max total time to wait before giving up (0-600000). The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
+| `--timeout-ms` | number | No | `30000` | Max total time to wait before giving up (0-600000). The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit), whose clock starts first: keep it above the `--timeout-ms` in force, the default included (e.g. `--timeout 40000` for a 30000 wait). |
 
 Returns `{ waited, durationMs, timedOut }`: how many background tasks were in flight, the time actually spent waiting, and whether the timeout hit while work was still pending.
 
