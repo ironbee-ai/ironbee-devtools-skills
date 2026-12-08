@@ -2,7 +2,9 @@
 
 Browser navigation commands for page control.
 
-**The settle after a navigation.** With `--wait-for-navigation` (the default on all three tools), once the document is there the tool waits for the page's `load` event and then for the **page's own requests** to go quiet (500 ms with none in flight), **5 s at most for both**, before taking the snapshot/screenshot. A request is the page's own when it goes to the page's registrable domain (`api.shop.com` belongs to `www.shop.com`; a host with no registrable domain such as `localhost` or an IP is its own, ports ignored), is not a WebSocket or EventSource, and is not an ad or tracker. A page whose API lives on another domain is not waited for: the next tool waits for what it needs (an interaction for its element), or call `sync wait-for-network-idle`, which counts every request. `--wait-until load` is awaited inside that 5 s settle, since ads can hold `load` back indefinitely. With `--no-wait-for-navigation` the tool navigates as asked and nothing is bounded. `--wait-for-timeout-ms` (default `BROWSER_NAVIGATION_WAIT_TIMEOUT_MS`, 30000) bounds the navigation plus the settle.
+**The settle after a navigation.** With `--wait-for-navigation` (the default on all three tools), once the document is there the tool waits for the page's `load` event and then for the **page's own requests** to go quiet (500 ms with none in flight), **5 s at most for both**, before taking the snapshot/screenshot. A request is the page's own when it goes to the page's registrable domain (`api.shop.com` belongs to `www.shop.com`; a host with no registrable domain such as `localhost` or an IP is its own, ports ignored), is not a WebSocket or EventSource, and is not an ad or tracker. A page whose API lives on another domain is not waited for: the next tool waits for what it needs (an interaction for its element), or call `sync wait-for-network-idle`, which counts every request. `--wait-until load` is awaited inside that 5 s settle, since ads can hold `load` back indefinitely. With `--no-wait-for-navigation` the tool navigates as asked and nothing is bounded.
+
+**Timeouts.** The navigation itself is bounded by `--timeout` (default `0`, no limit). `--wait-for-timeout-ms` (default `BROWSER_NAVIGATION_WAIT_TIMEOUT_MS`, 30000) only caps the settle, which stops at 5 s anyway. From the CLI, a `--timeout` typed on these commands is taken by the global `--timeout` (the tool's own field keeps its `0`): it bounds how long the CLI waits for the answer (default 30000, `0` = none), and a navigation the CLI stops waiting for goes on in the daemon.
 
 **Navigation allowlist.** When the server runs with `BROWSER_ALLOWED_NAVIGATION_DOMAINS` (or `BROWSER_ALLOWED_DOMAINS`), `go-to` to a host outside the list fails with an error naming the list instead of loading; top-level navigations a page makes itself (links, popups) to such hosts are blocked too. Subdomains match.
 
@@ -19,10 +21,10 @@ ironbee-browser-devtools-cli navigation go-to --url <url> [options]
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--url` | string | Yes | - | URL to navigate to (include scheme: `http://`, `https://`) |
-| `--timeout` | number | No | `0` | Max operation time in ms (`0` = no timeout) |
+| `--timeout` | number | No | `0` | Max time for the navigation itself in ms (`0` = no timeout). From the CLI this is the global `--timeout` (see Timeouts above) |
 | `--wait-until` | enum | No | `load` | When to consider navigation complete (`load`, `domcontentloaded`, `commit`) |
 | `--wait-for-navigation` | boolean | No | `true` | Wait for navigation, then up to 5 s for `load` and the page's own requests, before snapshot/screenshot (`--no-wait-for-navigation` to skip) |
-| `--wait-for-timeout-ms` | number | No | `30000` | Timeout for the navigation plus its settle (ms) |
+| `--wait-for-timeout-ms` | number | No | `30000` | Cap on the settle after the navigation (ms); the settle stops at 5 s anyway |
 | `--include-snapshot` | boolean | No | `true` | Return ARIA snapshot with refs after navigation (`--no-include-snapshot` to skip) |
 | `--snapshot-options` | object | No | - | JSON: `{"interactiveOnly":bool,"cursorInteractive":bool}` — snapshot ref options (same as a11y) |
 | `--include-screenshot` | boolean | No | `false` | Take a screenshot after navigation (saved to disk; path in `screenshotFilePath`) |
@@ -41,7 +43,7 @@ There is no `networkidle` value: the settle above covers the page's own requests
 # Basic navigation
 ironbee-browser-devtools-cli navigation go-to --url "https://example.com"
 
-# With timeout
+# Stop waiting after 10 s (the CLI's wait for the answer)
 ironbee-browser-devtools-cli navigation go-to --url "https://example.com" --timeout 10000
 
 # Wait for DOM ready
@@ -79,10 +81,10 @@ ironbee-browser-devtools-cli navigation go-back-or-forward --direction <back|for
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--direction` | enum | Yes | - | `back` or `forward` |
-| `--timeout` | number | No | `0` | Max operation time in ms |
+| `--timeout` | number | No | `0` | Max time for the navigation itself in ms (`0` = no timeout). From the CLI this is the global `--timeout` |
 | `--wait-until` | enum | No | `load` | When to consider navigation complete (`load`, `domcontentloaded`, `commit`) |
 | `--wait-for-navigation` | boolean | No | `true` | Wait for navigation, then up to 5 s for `load` and the page's own requests (`--no-wait-for-navigation` to skip) |
-| `--wait-for-timeout-ms` | number | No | `30000` | Timeout for the navigation plus its settle (ms) |
+| `--wait-for-timeout-ms` | number | No | `30000` | Cap on the settle after the navigation (ms); the settle stops at 5 s anyway |
 | `--include-snapshot` | boolean | No | `true` | Return ARIA snapshot with refs after navigation (`--no-include-snapshot` to skip) |
 | `--snapshot-options` | object | No | - | JSON: `{"interactiveOnly":bool,"cursorInteractive":bool}` |
 | `--include-screenshot` | boolean | No | `false` | Take a screenshot after navigation |
@@ -110,10 +112,10 @@ ironbee-browser-devtools-cli navigation reload [options]
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `--timeout` | number | No | `0` | Max operation time in ms |
+| `--timeout` | number | No | `0` | Max time for the navigation itself in ms (`0` = no timeout). From the CLI this is the global `--timeout` |
 | `--wait-until` | enum | No | `load` | When to consider navigation complete (`load`, `domcontentloaded`, `commit`) |
 | `--wait-for-navigation` | boolean | No | `true` | Wait for reload, then up to 5 s for `load` and the page's own requests (`--no-wait-for-navigation` to skip) |
-| `--wait-for-timeout-ms` | number | No | `30000` | Timeout for the reload plus its settle (ms) |
+| `--wait-for-timeout-ms` | number | No | `30000` | Cap on the settle after the reload (ms); the settle stops at 5 s anyway |
 | `--include-snapshot` | boolean | No | `true` | Return ARIA snapshot with refs after reload (`--no-include-snapshot` to skip) |
 | `--snapshot-options` | object | No | - | JSON: `{"interactiveOnly":bool,"cursorInteractive":bool}` |
 | `--include-screenshot` | boolean | No | `false` | Take a screenshot after reload |

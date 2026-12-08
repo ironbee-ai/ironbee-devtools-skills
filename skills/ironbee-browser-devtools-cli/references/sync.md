@@ -28,6 +28,8 @@ Waits until the active tab's in-flight requests stay at or below `--max-connecti
 
 An EventSource and a WebSocket are not counted, since they stay open by design: a page that keeps one open still reaches idle, and the wait does not wait for what they deliver. Wait for the element or text they fill instead. Every other request, a `fetch` that reads a streamed (`text/event-stream`) answer included, counts until it ends or fails, so an endless one runs the wait out.
 
+The CLI aborts any call after the global `--timeout` (default `30000` ms), the same as this tool's default `--timeout-ms`. To see this tool's own timeout error, or for a wait longer than that, raise it above `--timeout-ms` (`ironbee-browser-devtools-cli --timeout 70000 sync wait-for-network-idle --timeout-ms 60000`); otherwise the CLI ends with "The operation was aborted due to timeout".
+
 On a timeout the error names the requests still pending, oldest first (at most 10, then `…and N more`), each with its method, URL, resource type and how long it has been open:
 
 ```
@@ -47,8 +49,8 @@ ironbee-browser-devtools-cli sync wait-for-network-idle
 # Shorter idle time for faster tests
 ironbee-browser-devtools-cli sync wait-for-network-idle --idle-time-ms 200
 
-# Longer timeout for slow pages
-ironbee-browser-devtools-cli sync wait-for-network-idle --timeout-ms 60000
+# Longer timeout for slow pages (raise the CLI's --timeout above it)
+ironbee-browser-devtools-cli --timeout 70000 sync wait-for-network-idle --timeout-ms 60000
 
 # Stricter idle requirement
 ironbee-browser-devtools-cli sync wait-for-network-idle --idle-time-ms 1000

@@ -47,7 +47,7 @@ ironbee-browser-devtools-cli content get-as-text
 | `--json` | Output results as JSON (recommended for AI) | `false` |
 | `--quiet` | Suppress log messages | `false` |
 | `--verbose` | Enable debug output | `false` |
-| `--timeout <ms>` | Operation timeout | `30000` |
+| `--timeout <ms>` | How long the CLI waits for a tool's answer (`0` = no limit). Raise it above any longer tool wait (`--timeout-ms`, `--wait-ms`): when it runs out the CLI fails with "The operation was aborted due to timeout" while the daemon finishes the call | `30000` |
 | `--headless` | Run browser in headless mode | `true` |
 | `--no-headless` | Run browser with visible window | - |
 | `--persistent` | Preserve cookies/localStorage | `false` |
@@ -166,7 +166,9 @@ ironbee-browser-devtools-cli $SESSION navigation go-to --url "https://app.exampl
 ironbee-browser-devtools-cli $SESSION interaction fill --selector "#email" --value "{{secret:app-login.email}}"
 ironbee-browser-devtools-cli $SESSION interaction fill --selector "#password" --value "{{secret:app-login.password}}"
 
-# Submit form: waits for the navigation and returns the new page's snapshot + refs
+# Submit form: waits for the navigation and returns the new page's snapshot + refs.
+# A submit that stays on the page (wrong credentials) fails with "...went quiet without
+# navigating..." after 5 s quiet; the click happened, so take a snapshot to read the error.
 ironbee-browser-devtools-cli $SESSION --json interaction click --selector "button[type=submit]" --wait-for-navigation
 
 # Capture result

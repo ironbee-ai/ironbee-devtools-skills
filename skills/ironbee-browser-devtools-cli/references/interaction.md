@@ -25,7 +25,7 @@ ironbee-browser-devtools-cli interaction click --selector <selector-or-ref>
 | `--include-snapshot` | boolean | No | = `--wait-for-navigation` | Return an ARIA snapshot with refs after the click. Switch only: passing it sends `true`; to send `false` on a navigating click, call via MCP / `run execute` |
 | `--animate` | boolean | No | recording running | Draw a ripple at the click point so the click shows in recordings |
 
-**Navigating clicks.** With `--wait-for-navigation` the click waits for the navigation, then for the page's `load` event and its own requests to go quiet (500 ms with none in flight; requests to the page's registrable domain only, not ads, trackers, WebSockets or EventSources), 5 s at most for both. The wait gives up early when the page went quiet without navigating, so a click that does not navigate does not hold the full timeout — except while an EventSource the click opened is still open, since its end may be what navigates. The result then carries `output` (page URL, title, ARIA tree) and `refs`: the previous page's refs stop working, use these.
+**Navigating clicks.** With `--wait-for-navigation` the click waits for the navigation, then for the page's `load` event and its own requests to go quiet (500 ms with none in flight; requests to the page's registrable domain only, not ads, trackers, WebSockets or EventSources), 5 s at most for both. The result then carries `output` (page URL, title, ARIA tree) and `refs`: the previous page's refs stop working, use these. When the page goes quiet for 5 s without navigating, the call **fails** instead of holding the full timeout: "The action completed and the page went quiet without navigating (no network activity for 5000ms). Ensure the click triggers a page load (e.g. link or submit)." The click did happen. So a submit that stays on the page (wrong credentials, a validation error) returns this error, not a snapshot: take one with `a11y take-aria-snapshot` to read the page. While an EventSource the click opened is still open the page does not count as quiet, since its end may be what navigates.
 
 **Output (JSON):** `{}` for a plain click; with a snapshot (`--include-snapshot`, or by default with `--wait-for-navigation`):
 
@@ -50,6 +50,7 @@ ironbee-browser-devtools-cli interaction click --selector "button#submit"
 ironbee-browser-devtools-cli interaction click --selector "[data-testid='login-btn']"
 
 # Submit and land on the next page with its refs in one call
+# (a submit that stays on the page fails with "...went quiet without navigating...", though the click happened)
 ironbee-browser-devtools-cli --json interaction click --selector "button[type=submit]" --wait-for-navigation
 ```
 
@@ -74,7 +75,7 @@ ironbee-browser-devtools-cli interaction fill --selector <selector-or-ref> --val
 
 **Credentials.** `fill` is the browser's secret sink: write the reference from `secrets list` into `--value` (and nowhere else — a reference in any other field is refused). The value is typed for the secret's bound origins only, checked against the frame the field is in, and a `login-credentials` password goes into an `<input type="password">` only; anything else is an error, never typed as literal text.
 
-**Password fields stay out of the record.** When a literal (not a reference) is typed into a password field, the call's record (the IronBee tool-call event, the live view, a nested call's node in `execute` / `scenario-run`) shows `--value` as `[masked]`, and the literal reads `[masked]` in that call's response and error. The call itself is unchanged. Known limits: a password written into a `run execute` script or a `scenario-run`'s args stays in that container's own record; a field in a closed shadow root is never recognised; a fill through a `<label>` may be recorded unmasked when the page moves focus away right after the write. Use a `{{secret:…}}` reference to keep a credential out of every record.
+**Password fields stay out of the record.** When a literal (not a reference) is typed into a password field, the call's record (the IronBee tool-call event, the live view, a nested call's node in `execute` / `scenario-run`) shows `--value` as `[masked]`, and the literal reads `[masked]` in that call's response and error. The call itself is unchanged. Known limits: a password written into a `run execute` script or a `scenario-run`'s args stays in that container's own record; a field in a closed shadow root is never recognised; a fill through a `<label>` may be recorded unmasked when the page moves focus away right after the write, when the element is replaced on input, or when the label's control is hidden or disabled (the write fails before the control has focus). Use a `{{secret:…}}` reference to keep a credential out of every record.
 
 **Examples:**
 
@@ -168,7 +169,7 @@ ironbee-browser-devtools-cli interaction press-key --key <key> [options]
 | `--timeout-ms` | number | No | 10000 | Timeout when waiting for selector (if used) |
 | `--animate` | boolean | No | recording running | Draw a box around the focused element (with `--selector` only) so the key shows in recordings |
 
-**Password fields stay out of the record.** When the key may type a character (anything but modifiers, `Enter`, `Tab`, `Escape`, arrows and similar non-printing keys) and goes into a password field, the call's record shows `--key` as `[masked]`. The field is the `--selector` element (or a password field focused in that element's own frame); without `--selector`, a password field focused in the main frame. Known limit: a character pressed **without** `--selector` into a password field focused inside an iframe is recorded unmasked — name the field with `--selector`, or use `fill` (better: a `{{secret:…}}` reference with `fill`).
+**Password fields stay out of the record.** When the key may type a character (anything but modifiers, `Enter`, `Tab`, `Escape`, arrows and similar non-printing keys) and goes into a password field, the call's record shows `--key` as `[masked]`. The field is the `--selector` element (or a password field focused in that element's own frame); without `--selector`, a password field focused in the main frame. The check is capped at 300 ms: past it the key is pressed and the record is left unmasked. Known limit: a character pressed **without** `--selector` into a password field focused inside an iframe is recorded unmasked — name the field with `--selector`, or use `fill` (better: a `{{secret:…}}` reference with `fill`).
 
 **Examples:**
 
@@ -309,7 +310,7 @@ ironbee-browser-devtools-cli interaction resize-window [options]
 
 Answer the native dialog (`alert` / `confirm` / `prompt`) the page opened and that is held open: accept (OK) or dismiss (Cancel).
 
-**Availability (env-gated):** registered only when the server runs with `BROWSER_DIALOG_MODE=hold`. The other modes need no tool: `dismiss` (default) answers every dialog with Cancel as it opens (a `confirm("Delete?")` silently never deletes), `accept` answers OK (a prompt with its default). In `hold` mode a held dialog nobody answers is dismissed after `BROWSER_DIALOG_HOLD_TIMEOUT_MS` (default 60000), `beforeunload` is always accepted, and a dialog held on another tab brings that tab to the front. A held dialog blocks the page's JavaScript, so a snapshot, click or screenshot waits on it until it is answered or times out: answer it first.
+**Availability (env-gated):** registered only when the server runs with `BROWSER_DIALOG_MODE=hold`. The other modes need no tool: `dismiss` (default) answers every dialog with Cancel as it opens (a `confirm("Delete?")` silently never deletes), `accept` answers OK (a prompt with its default). In `hold` mode a held dialog nobody answers is dismissed after `BROWSER_DIALOG_HOLD_TIMEOUT_MS` (default 60000), `beforeunload` is always accepted, and a dialog held on another tab brings that tab to the front. A held dialog blocks the page's JavaScript, so a snapshot, click or screenshot waits on it until it is answered or times out: answer it first. That includes the click whose handler opened it, which does not return until the dialog is answered or the click times out: answer it from a second call made while the click is pending, or after the click's timeout error, within `BROWSER_DIALOG_HOLD_TIMEOUT_MS`. Until the dialog has opened, `handle-dialog` fails with "no dialog is open".
 
 ```bash
 ironbee-browser-devtools-cli interaction handle-dialog --action <accept|dismiss> [--prompt-text <text>]
@@ -325,8 +326,11 @@ ironbee-browser-devtools-cli interaction handle-dialog --action <accept|dismiss>
 **Output (JSON):** `{ "type": "confirm", "message": "Delete this item?", "accepted": true }` (`type` is `alert`, `confirm` or `prompt`).
 
 ```bash
-ironbee-browser-devtools-cli interaction click --selector "#delete"
+# The click whose handler opened the dialog does not return until the dialog is answered
+# (or the click times out): answer it from a second call while the click is pending
+ironbee-browser-devtools-cli interaction click --selector "#delete" &
 ironbee-browser-devtools-cli --json interaction handle-dialog --action accept
+wait
 ```
 
 ## Form Automation Example

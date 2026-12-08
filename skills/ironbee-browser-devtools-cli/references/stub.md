@@ -45,7 +45,7 @@ ironbee-browser-devtools-cli stub intercept-http-request \
 Mock HTTP responses for matching requests.
 
 ```bash
-ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> [options]
+ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> --response <json> [options]
 ```
 
 **Arguments:**
@@ -53,7 +53,7 @@ ironbee-browser-devtools-cli stub mock-http-response --pattern <pattern> [option
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--pattern` | string | Yes | - | URL glob pattern to match (picomatch) |
-| `--response` | object | No | `{"action":"fulfill"}` | JSON: `action` (`fulfill` \| `abort`, default `fulfill`), `status` (100-599), `headers` (object of strings), `body` (string, object or array), `abortErrorCode` (with `abort`). There are no separate `--status` / `--headers` / `--body` flags: they go inside `--response`. |
+| `--response` | object | Yes | - | JSON (required; `--response '{}'` fulfills with the defaults): `action` (`fulfill` \| `abort`, default `fulfill`), `status` (100-599), `headers` (object of strings), `body` (string, object or array), `abortErrorCode` (with `abort`). There are no separate `--status` / `--headers` / `--body` flags: they go inside `--response`. |
 | `--delay-ms` | number | No | `0` | Delay before responding (ms) |
 | `--times` | number | No | - | Number of times to apply (-1 = infinite) |
 | `--chance` | number | No | `1` | Probability 0–1 (flaky testing). Omit = always. |
@@ -244,7 +244,7 @@ ironbee-browser-devtools-cli $SESSION navigation go-to --url "https://app.exampl
 ironbee-browser-devtools-cli $SESSION content take-screenshot --name "loading-state"
 
 # Wait for completion
-ironbee-browser-devtools-cli $SESSION sync wait-for-network-idle --timeout-ms 60000
+ironbee-browser-devtools-cli $SESSION --timeout 70000 sync wait-for-network-idle --timeout-ms 60000
 
 # Screenshot after load
 ironbee-browser-devtools-cli $SESSION content take-screenshot --name "loaded-state"
