@@ -272,7 +272,8 @@ ironbee-ios-devtools-cli $SESSION --json o11y log-stop-follow
 ironbee-ios-devtools-cli --json content start-recording --show-touches
 ironbee-ios-devtools-cli --json interaction scroll --until '{"label":"Settings"}'
 ironbee-ios-devtools-cli --json interaction tap --label "Settings" --settle
-ironbee-ios-devtools-cli --json content stop-recording --name settings-flow
+# Drawing the touches re-encodes the video at the stop: give the CLI time to wait for it
+ironbee-ios-devtools-cli --timeout 300000 --json content stop-recording --name settings-flow
 
 # One picture of the frames where the screen changed (defaults to the last stopped recording)
 ironbee-ios-devtools-cli --json content make-contact-sheet

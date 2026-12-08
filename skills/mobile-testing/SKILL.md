@@ -124,7 +124,7 @@ ironbee-android-devtools-cli --json a11y audit
 
 ironbee-ios-devtools-cli --json content take-screenshot --name after-login --scale 0.4
 ironbee-ios-devtools-cli --json content start-recording --show-touches
-ironbee-ios-devtools-cli --json content stop-recording --name settings-flow
+ironbee-ios-devtools-cli --timeout 300000 --json content stop-recording --name settings-flow   # the re-encode can outlast 30 s
 ironbee-ios-devtools-cli --json content make-contact-sheet
 ironbee-ios-devtools-cli --json a11y audit --types contrast dynamicType textClipped
 ```

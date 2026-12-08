@@ -40,7 +40,7 @@ ironbee-ios-devtools-cli --json content take-screenshot --name baseline --format
 
 Start recording the simulator's screen (`simctl io recordVideo`). Returns a `startTimestamp` (wall clock, taken when the recording really started) so the video can be lined up with other events. The recording runs at the simulator's native resolution until `content stop-recording`. One recording per session: a second start keeps the running one and answers `alreadyRecording: true`. On a simulator that folds, the recording stays on the screen it started on: fold first, then record.
 
-`--show-touches` draws every tap, press, swipe and gesture made through these tools onto the video at the stop (a dot under each finger, moving with it). Drawing re-encodes the video, which makes the stop take longer, and needs a Mac.
+`--show-touches` draws every tap, press, swipe and gesture made through these tools onto the video at the stop (a dot under each finger, moving with it). Drawing re-encodes the video, which makes the stop take about a fifth of the recording's length longer, and needs a Mac.
 
 ```bash
 ironbee-ios-devtools-cli --json content start-recording
@@ -57,6 +57,8 @@ ironbee-ios-devtools-cli --json content start-recording --codec hevc --show-touc
 ## content stop-recording
 
 Stop the active recording, write the video to disk and return its path, plus the original `startTimestamp` and `durationMs`. The video is re-encoded smaller first (longer side at most `IOS_RECORDING_MAX_SIDE` px, default 1280; `0` keeps it as recorded), since the simulator records at full resolution. It is registered as an artifact for the collector pipeline.
+
+The stop can outlast the CLI's global `--timeout` (default `30000` ms): the re-encode grows with the recording's length, and `--show-touches` adds about a fifth of that length. When the CLI gives up first, the daemon still writes the file but its `filePath` never reaches you, so raise `--timeout` for a long recording (`ironbee-ios-devtools-cli --timeout 300000 --json content stop-recording --name checkout-flow`).
 
 The simulator records in portrait, so an app turned to landscape lies on its side in the video. `orientations` says where to turn it: from `atMs` (ms into the video) on, turn the video `turn` degrees clockwise to see it upright, until the next mark. `fileTurn` is the turn the file itself already carries (it begins turned when the recording began with the app turned).
 

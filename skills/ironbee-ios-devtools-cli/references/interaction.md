@@ -10,7 +10,7 @@ Drive the UI: taps, gestures, text input, keys, back navigation and deep links. 
 
 Gesture tools (`drag`, `pinch`, `multi-finger-tap`) take their target as a **single JSON object** flag (`--from`, `--to`, `--target`) holding one of `ref`, a selector (`identifier` / `label` / `text`) or `x` + `y`.
 
-**`--settle`** (every tool here) waits for the screen to stop changing after the action and adds a `settle` field: `{ settled, changes: { added[], removed[], truncated }, refCount }` (lines that appeared, prefixed with their ref when actionable, and lines that disappeared), or `{ settled, screen[], refCount }` when there was no earlier read to compare with. The refs are refreshed, so act on the added lines' refs directly. If the report cannot be made, `settle` is `{ error }` and the action itself still happened. `--settle` is a switch: there is no `--no-settle` on these tools.
+**`--settle`** (every tool here) waits for the screen to stop changing after the action and adds a `settle` field: `{ settled, changes: { added[], removed[], truncated }, refCount }` (lines that appeared, prefixed with their ref when actionable, and lines that disappeared), or `{ settled, screen[], refCount }` when there was no earlier read to compare with. The refs are refreshed, so act on the added lines' refs directly. If the report cannot be made, `settle` is `{ error }` and the action itself still happened (`interaction scroll` is the exception: there a failed settle is thrown as the tool's error, though the scroll happened). `--settle` is a switch: there is no `--no-settle` on these tools. `scroll --until` ignores `--settle`.
 
 `--bundle-id` defaults to the app launched with `device launch-app`.
 
@@ -165,11 +165,11 @@ ironbee-ios-devtools-cli --json interaction scroll --until '{"label":"Privacy Po
 | `--until` | object | No | — | JSON: `{identifier, label, text}` (identifier / label exact, text substring; at least one). Scroll until a match is on screen. |
 | `--max-scrolls` | number | No | `12` | With `--until`: most scroll steps, up to 50. |
 | `--bundle-id` | string | No | the current app | App to act on. |
-| `--settle` | boolean | No | — | Report what changed. Switch only. |
+| `--settle` | boolean | No | — | Report what changed. Switch only. Ignored with `--until`, which returns the found element instead. |
 
 > Note: like the Android CLI (and unlike the **browser** CLI's `interaction scroll`, which uses `--mode`/`--dx`/`--dy`), the iOS `interaction scroll` genuinely takes `--direction`.
 
-**Output:** `scrolled`, `from`, `to` (`{x, y}` in points), `scrolls` (steps taken); with `--until`: `found`, `stop`, `element` (with its ref); `settle`.
+**Output:** `scrolled`, `from`, `to` (`{x, y}` in points); with `--until`: `scrolls` (steps taken), `found`, `stop`, `element` (with its ref); without `--until`: `settle` when `--settle` was passed.
 
 ## interaction press-key
 

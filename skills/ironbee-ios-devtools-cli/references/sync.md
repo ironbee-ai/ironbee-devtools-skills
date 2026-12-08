@@ -27,7 +27,7 @@ ironbee-ios-devtools-cli --json sync wait-for --state stable --quiet-ms 1000
 | `--identifier` | string | Conditional¹ | — | Accessibility identifier, exact. |
 | `--label` | string | Conditional¹ | — | Accessibility label, exact. |
 | `--text` | string | Conditional¹ | — | Substring of the label, value or placeholder. |
-| `--timeout-ms` | number | No | `10000` | Give up after this long, up to 120000. |
+| `--timeout-ms` | number | No | `10000` | Give up after this long, up to 120000. The CLI aborts any call after the global `--timeout` (default `30000` ms): for a longer wait raise it above `--timeout-ms` (`ironbee-ios-devtools-cli --timeout 70000 sync wait-for … --timeout-ms 60000`). |
 | `--quiet-ms` | number | No | `500` | `stable` only: how long the screen must not change. |
 | `--bundle-id` | string | No | the current app | App to watch. |
 
