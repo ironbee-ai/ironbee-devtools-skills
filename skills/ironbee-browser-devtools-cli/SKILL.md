@@ -1,6 +1,6 @@
 ---
 name: ironbee-browser-devtools-cli
-description: Automates browser interactions using Playwright for web testing, debugging, and automation. Use when the user needs to navigate websites, take screenshots, fill forms, click elements, extract page content (HTML/text), audit accessibility (ARIA/AX tree), measure Web Vitals performance, monitor console logs and HTTP requests, mock API responses, execute JavaScript in browser, inspect React components, compare UI with Figma designs, manage reusable scenarios, or perform non-blocking debugging with tracepoints, logpoints, and exception monitoring. Also covers the creds-gated Jira and Linear issue-tracker domains: fetch/search issues, download attachments, attach evidence, comment, transition/set state, and report verification results back to the tracker.
+description: Automates browser interactions using Playwright for web testing, debugging, and automation. Use when the user needs to navigate websites, take screenshots, fill forms, click elements, extract page content (HTML/text), audit accessibility (ARIA/AX tree), measure Web Vitals performance, monitor console logs and HTTP requests, mock API responses, execute JavaScript in browser, inspect React components, compare UI with Figma designs, manage reusable scenarios, sign in with the run's secrets without seeing them ({{secret:…}} references), read the page's traces and logs back from the IronBee platform, or perform non-blocking debugging with tracepoints, logpoints, and exception monitoring. Also covers the creds-gated Jira and Linear issue-tracker domains: fetch/search issues, download attachments, attach evidence, comment, transition/set state, and report verification results back to the tracker.
 allowed-tools: Bash(ironbee-browser-devtools-cli:*), Bash(ironbee-devtools-cli:*)
 ---
 
@@ -69,24 +69,31 @@ The CLI provides tools organized by domain:
 
 | Domain | Description | Reference |
 |--------|-------------|-----------|
-| navigation | Page navigation (go-to, back, forward, reload) | [navigation](./references/navigation.md) |
+| navigation | Page navigation (go-to, back, forward, reload; list/switch/close tabs with `BROWSER_FOLLOW_NEW_TABS`) | [navigation](./references/navigation.md) |
 | content | Content extraction (screenshot, PDF, HTML, text, video recording) | [content](./references/content.md) |
-| interaction | User interactions (click, fill, hover, scroll) | [interaction](./references/interaction.md) |
+| interaction | User interactions (click, fill, hover, scroll; answer held dialogs with `BROWSER_DIALOG_MODE=hold`) | [interaction](./references/interaction.md) |
 | a11y | Accessibility snapshots (ARIA, AX tree) | [a11y](./references/a11y.md) |
-| o11y | Observability (Web Vitals, console, HTTP, trace pin + reading traces back from the IronBee platform) | [o11y](./references/o11y.md) |
+| o11y | Observability (Web Vitals, console, HTTP, in-page OpenTelemetry, trace pin + reading traces and logs back from the IronBee platform) | [o11y](./references/o11y.md) |
 | debug | Non-blocking debugging (tracepoints, logpoints, exceptions) | [debug](./references/debug.md) |
 | stub | HTTP mocking (intercept, mock, clear) | [stub](./references/stub.md) |
 | sync | Synchronization (wait for network idle) | [sync](./references/sync.md) |
 | react | React DevTools integration | [react](./references/react.md) |
 | figma | Figma design comparison | [figma](./references/figma.md) |
-| scenario | Reusable step-based (or legacy single-script) flows — add, update, delete, list, search, recorded-actions, run; `scenario-run` is a direct subcommand with pause/resume for `llm-action` steps | [scenario](./references/scenario.md) |
+| scenario | Reusable step-based (or legacy single-script) flows — add, update, delete, list, search, recorded-actions, run; `scenario-run` is a direct subcommand with pause/resume for `llm-action` steps; `default flush` waits for background reporting | [scenario](./references/scenario.md) |
 | execute | Batch JavaScript execution (run execute; CLI and MCP) | [execute](./references/execute.md) |
+| secrets | The run's secrets: `secrets list` names each one and the `{{secret:NAME.FIELD}}` reference to type with `interaction fill` (shared domain) | [secrets](./references/secrets.md) |
 | jira | Jira issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [jira](./references/jira.md) |
 | linear | Linear issue tracker: intake, evidence, outcome, verification report (creds-gated shared domain; writes opt-in) | [linear](./references/linear.md) |
 
 **Jira / Linear** are platform-agnostic shared issue-tracker domains (like scenario/execute) — registered on every platform CLI, but **only when credentials are configured**: jira needs `JIRA_BASE_URL` plus `JIRA_EMAIL` + `JIRA_API_TOKEN` (Cloud) or `JIRA_PAT` (Server/DC); linear needs `LINEAR_API_KEY`. Without creds the `jira` / `linear` subcommand group does not exist. Write tools (add-comment, attach-file, create/update-issue, transition-issue / set-state, link-issue, report-verification) additionally require `JIRA_WRITE_ENABLED=true` / `LINEAR_WRITE_ENABLED=true` (default off ⇒ read-only intake tools only). Close the loop after a verification run: `ironbee-browser-devtools-cli jira report-verification --key PROJ-123 --result pass --report "..." --artifacts ./artifacts/evidence.png` (linear: same shape with `--state` instead of `--transition`). See [jira](./references/jira.md) / [linear](./references/linear.md).
 
-**Execute** is available in both **CLI** and **MCP**. Use it to run JavaScript and batch tool calls: CLI `run execute --code "<js>"` (or `--file <path>`, optionally `--timeout-ms`); MCP tool `execute` with the same params. Inside the VM: **`page`** (browser only) — Playwright Page; use `await page.title()`, `await page.evaluate(...)`, etc. **`callTool(name, input, returnOutput?)`** — invoke any tool; **always `await`**; `name` is underscore form (e.g. `'navigation_go-to'`); `input` is an object (camelCase keys); `returnOutput: true` adds the result to the response `toolOutputs`. See [execute reference](./references/execute.md) for full bindings and args.
+**Execute** is available in both **CLI** and **MCP**. Use it to run JavaScript and batch tool calls: CLI `run execute --code "<js>"` (or `--file <path>`, optionally `--timeout-ms`); MCP tool `execute` with the same params. Inside the VM: **`page`** (browser only) — Playwright Page; use `await page.title()`, `await page.evaluate(...)`, etc. **`callTool(name, input, returnOutput?)`** — invoke any tool; **always `await`**; `name` is underscore form (e.g. `'navigation_go-to'`); `input` is an object (camelCase keys); `returnOutput: true` attaches the result to that call's entry in the response `toolCalls` (`output`). See [execute reference](./references/execute.md) for full bindings and args.
+
+**Secrets** are credentials the run was seeded with: the agent writes a reference, never a value. `ironbee-browser-devtools-cli --json secrets list` gives each secret's `{{secret:NAME.FIELD}}` reference; type it with `interaction fill --value "{{secret:app-login.password}}"` (the browser's only sink tool) and the server substitutes it for the secret's bound origins only, refusing it anywhere else. A password typed as a literal is masked in the call's record, but only a reference keeps it out of every record. See [secrets](./references/secrets.md).
+
+**Live view.** When the embedding harness streams the browser to a live view and a person takes control, a browser tool call waits for control to come back (`LIVE_VIEW_TOOL_HOLD_MS`, default 30000) and then fails with `a human operator currently has control of the browser; retry when control is released` — retry the call later rather than treating it as an app failure.
+
+**Before ending a run**, call `ironbee-browser-devtools-cli default flush` so collector events, artifact uploads and scenario step events still in flight are sent (an instant no-op when idle; `--timeout-ms`, default 30000). See [scenario](./references/scenario.md#flush).
 
 **Scenarios** are stored as per-scenario `<name>.json` files (plus a sibling `<name>.cache.json`) under `${WORKING_DIR}/.ironbee-devtools/scenarios/` (project) or `~/.ironbee-devtools/scenarios/` (global). A scenario is either an ordered `body.steps` list (`script` / `tool-call` / `command` / `llm-action` / `include` / `group`, optionally bracketed by `setup` / `teardown`) or a legacy single script; script steps run inside the same VM as `execute` (same `callTool` and `page` bindings, plus scenario-only `ctx` and `assert`). An `llm-action` step **pauses** the run for the agent to resolve, then caches its realization for deterministic replay. See [scenario reference](./references/scenario.md).
 
@@ -155,15 +162,12 @@ SESSION="--session-id login-test"
 # Navigate to login page
 ironbee-browser-devtools-cli $SESSION navigation go-to --url "https://app.example.com/login"
 
-# Fill form fields
-ironbee-browser-devtools-cli $SESSION interaction fill --selector "#email" --value "user@example.com"
-ironbee-browser-devtools-cli $SESSION interaction fill --selector "#password" --value "password123"
+# Fill form fields (credentials by reference: see `secrets list`)
+ironbee-browser-devtools-cli $SESSION interaction fill --selector "#email" --value "{{secret:app-login.email}}"
+ironbee-browser-devtools-cli $SESSION interaction fill --selector "#password" --value "{{secret:app-login.password}}"
 
-# Submit form
-ironbee-browser-devtools-cli $SESSION interaction click --selector "button[type=submit]"
-
-# Wait for navigation
-ironbee-browser-devtools-cli $SESSION sync wait-for-network-idle
+# Submit form: waits for the navigation and returns the new page's snapshot + refs
+ironbee-browser-devtools-cli $SESSION --json interaction click --selector "button[type=submit]" --wait-for-navigation
 
 # Capture result
 ironbee-browser-devtools-cli $SESSION content take-screenshot --name "dashboard"
@@ -213,7 +217,7 @@ ironbee-browser-devtools-cli run execute --file ./scripts/login-flow.js
 
 ### Scenarios (reusable JS)
 
-The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (the six CRUD tools + `scenario-run`) is registered on **all six platform CLIs** (browser, node, python, backend, android, terminal). A scenario is either a legacy single `--script` or an ordered `--body` of steps; it can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
+The scenario tools are platform-agnostic shared tools — their CLI commands live under the auto-generated `default` group (they have no domain prefix in their tool id). The full set (the six CRUD tools + `scenario-run`) is registered on **all seven platform CLIs** (browser, node, python, backend, android, ios, terminal). A scenario is either a legacy single `--script` or an ordered `--body` of steps; it can declare an optional typed `params` contract (defaults + shallow validation applied by `scenario-run`) — see the [scenario reference](./references/scenario.md#declared-params).
 
 ```bash
 # Register a scenario at the project scope
@@ -251,7 +255,7 @@ Equivalent MCP tool names (all seven are MCP-registered): `scenario-add`, `scena
 # Mock API response
 ironbee-browser-devtools-cli stub mock-http-response \
   --pattern "**/api/users" \
-  --body '[{"id": 1, "name": "Test User"}]'
+  --response '{"body": [{"id": 1, "name": "Test User"}]}'
 
 # Navigate and test
 ironbee-browser-devtools-cli navigation go-to --url "https://app.example.com"

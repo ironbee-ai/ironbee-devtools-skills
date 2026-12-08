@@ -34,6 +34,8 @@ ironbee-browser-devtools-cli content take-screenshot [options]
 - Containerized/sandboxed environment
 - AI assistant cannot access the file system where MCP server runs
 
+A server started with `BROWSER_SCREENSHOT_INLINE_ENABLE=true` returns the image inline on every call, whatever the call asks; the file is still written and its path returned.
+
 **Examples:**
 
 ```bash
@@ -209,15 +211,18 @@ ironbee-browser-devtools-cli content get-as-text --selector "h1"
 Begin recording a video of the current browser session using Playwright's native screencast. The video is written when `content_stop-recording` is called.
 
 ```bash
-ironbee-browser-devtools-cli content start-recording [--output-dir <dir>] [--name <basename>]
+ironbee-browser-devtools-cli content start-recording [--output-dir <dir>] [--name <basename>] [--no-show-actions]
 ```
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--output-dir` | string | No | OS temp dir | Directory where the video file will be saved. |
 | `--name` | string | No | `recording` | Video file basename (without extension). |
+| `--show-actions` | boolean | No | `true` | Annotate each pointer/keyboard action in the video. It holds each action about half a second; pass `--no-show-actions` when the caller marks actions itself and wants input fast. |
 
 Returns `{ message, startTimestamp? }`. `startTimestamp` is wall-clock ms since epoch of the first frame — use it to align video time with other timestamps (logs, network events): `(eventTimestampMs - startTimestamp) / 1000` seconds.
+
+While a recording runs, the interaction tools also mark what they act on (see [interaction](./interaction.md), `--animate`). The video is recorded at the full viewport size.
 
 ---
 
@@ -229,7 +234,7 @@ Stop the current recording and finalize the video file.
 ironbee-browser-devtools-cli content stop-recording
 ```
 
-No arguments. Returns `{ filePath? }` with the saved video's full path.
+No arguments. Returns `{ filePath?, parts? }`: `filePath` is the saved video's full path (the first part). With `BROWSER_FOLLOW_NEW_TABS` on, a recording that ran across tab switches is one video per tab visit, and `parts` lists every part in order.
 
 ---
 
