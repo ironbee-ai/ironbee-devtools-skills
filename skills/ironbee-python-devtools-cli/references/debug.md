@@ -29,8 +29,8 @@ ironbee-python-devtools-cli debug connect --container-id <id> --debugpy-port 567
 # Override the interpreter used for injection (default python3)
 ironbee-python-devtools-cli debug connect --pid 12345 --python-path python3.12
 
-# Slow-starting target: wait up to 60s for debugpy to accept
-ironbee-python-devtools-cli debug connect --host 127.0.0.1 --debugpy-port 5678 --timeout-ms 60000
+# Slow-starting target: wait up to 60s for debugpy to accept (raise the CLI's --timeout above it)
+ironbee-python-devtools-cli --timeout 70000 debug connect --host 127.0.0.1 --debugpy-port 5678 --timeout-ms 60000
 ```
 
 | Argument | Type | Required | Default | Description |
@@ -45,7 +45,7 @@ ironbee-python-devtools-cli debug connect --host 127.0.0.1 --debugpy-port 5678 -
 | `--just-my-code` | boolean | No | `true` (server-side) | Scope probes/exceptions to user code. Switch only — to force `false`, call via MCP / `run execute`. |
 | `--timeout-ms` | number | No | `PYTHON_DEBUGPY_CONNECT_TIMEOUT_MS` (15000) | Max wait (1000-600000 ms) for the debugpy endpoint to accept the connection and complete the attach handshake. Raise it for apps slow to start listening (GUI apps, heavy imports). |
 
-¹ Pick one connection mode: already-listening (`--host`/`--debugpy-port`), `--pid`, `--process-name`, or a container option. One process per session: calling `debug connect` again for the **same** target reuses the connection (no error); a **different** target replaces it.
+¹ Pick one connection mode: already-listening (`--host`/`--debugpy-port`), `--pid`, `--process-name`, or a container option. One process per session: calling `debug connect` again never errors. It reuses the connection, probes and snapshots included, only when it names the **same** target by id (`--container-id`, `--pid`, or `--host` + `--debugpy-port`). A `--process-name` or `--container-name` connect always reconnects, which drops the probes and snapshots, and a **different** target replaces the connection.
 
 ### Disconnect
 

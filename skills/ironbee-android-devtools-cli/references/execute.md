@@ -16,7 +16,7 @@ ironbee-android-devtools-cli run execute (--code "<javascript>" | --file <path>)
 |----------|------|----------|---------|-------------|
 | `--code` | string | Yes* | - | JavaScript code (body only; do not wrap in async function). Use `await callTool(name, input, returnOutput?)`. |
 | `--file` | string | Yes* | - | Read script body from a UTF-8 file. Mutually exclusive with `--code`; provide exactly one. |
-| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the entire execution in ms, including awaited tool calls and `sleep`. Max: 900000. |
+| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the entire execution in ms, including awaited tool calls and `sleep`. Max: 900000. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
 
 \*Exactly one of `--code` or `--file` is required.
 

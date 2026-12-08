@@ -63,7 +63,7 @@ ironbee-python-devtools-cli --session-id my-debug --json debug get-probe-snapsho
 | `--json` | Output as JSON (recommended for AI) | `false` |
 | `--quiet` | Suppress log messages | `false` |
 | `--verbose` | Enable debug output | `false` |
-| `--timeout <ms>` | Operation timeout | `30000` |
+| `--timeout <ms>` | How long the CLI waits for a tool's answer (`0` = no limit). Raise it above any longer tool wait (`--timeout-ms`, `--wait-ms`): when it runs out the CLI fails with "The operation was aborted due to timeout" while the daemon finishes the call | `30000` |
 
 **AI Agent Recommended:**
 

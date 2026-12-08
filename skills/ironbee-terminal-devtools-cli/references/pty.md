@@ -1,6 +1,6 @@
 # PTY Domain
 
-Pane lifecycle: spawn a process attached to a pseudo-terminal, signal it, resize it, list panes, and run one-shots. A **pane** is one PTY-backed process identified by a `paneId`. Object/array params (`--args`, `--env`) are single JSON-valued flags — do NOT split them into per-key flags.
+Pane lifecycle: spawn a process attached to a pseudo-terminal, signal it, resize it, list panes, and run one-shots. A **pane** is one PTY-backed process identified by a `paneId`. `--env` is a single JSON object flag — do NOT split it into per-key flags. `--args` is a variadic array: list the arguments one after another (`--args -U app appdb`). The first one may start with `-`; give each later one that does its own `--args` (`--args -l --args -i`).
 
 ## pty start
 
@@ -15,7 +15,7 @@ ironbee-terminal-devtools-cli --json pty start --command bash --cwd /repo --env 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--command` | string | No | default shell | Program to spawn. Defaults to the interactive shell. |
-| `--args` | array | No | — | JSON array of arguments passed to the command, e.g. `'["-l"]'`. |
+| `--args` | array | No | — | Arguments passed to the command, variadic: `--args -l`. |
 | `--cwd` | string | No | daemon cwd | Working directory for the process. |
 | `--env` | object | No | — | JSON map of extra environment variables, merged over the daemon env, e.g. `'{"CI":"1"}'`. |
 | `--cols` | number | No | `80` | Terminal width in columns. |
@@ -45,13 +45,13 @@ Convenience one-shot: spawn a command in a PTY, wait for it to exit, and return 
 ```bash
 ironbee-terminal-devtools-cli --json pty run --command "npm test"
 ironbee-terminal-devtools-cli --json pty run --command "grep -r TODO src | wc -l"
-ironbee-terminal-devtools-cli --json pty run --command node --args '["-e","console.log(1+1)"]'
+ironbee-terminal-devtools-cli --json pty run --command node --args -e "console.log(1+1)"
 ```
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--command` | string | Yes | — | Command to run. |
-| `--args` | array | No | — | JSON array. If given, exec the command directly (no shell wrapping). |
+| `--args` | array | No | — | Arguments, variadic (`--args -e "console.log(1+1)"`). If given, exec the command directly (no shell wrapping). |
 | `--cwd` | string | No | daemon cwd | Working directory. |
 | `--env` | object | No | — | JSON map of extra environment variables. |
 | `--cols` | number | No | `80` | Columns. |

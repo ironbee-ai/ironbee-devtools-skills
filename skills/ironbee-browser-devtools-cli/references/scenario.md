@@ -84,7 +84,7 @@ Kind-specific extras:
 
 ### Secrets in scenarios
 
-A scenario's steps, script and `args` may carry `{{secret:NAME.FIELD}}` references (see [secrets](./secrets.md)): `scenario-add` / `scenario-update` / `scenario-run` store and pass them as text, and each is resolved per nested tool call, against that call's real destination. A credential written into a script or into `args` as a literal stays in that `scenario-run`'s own record (and in the saved scenario file) — save the reference instead.
+A scenario's steps, script and `args` may carry `{{secret:NAME.FIELD}}` references (see [secrets](./secrets.md)): `scenario-add` / `scenario-update` / `scenario-run` store and pass them as text, and each is resolved per nested tool call, against that call's real destination. A `command` step is the exception: a shell is not a sink, so `scenario-run` fails before step 1 (`status: "failed"`, nothing run) when any `command` step of the run, setup and teardown included, carries a reference, and the teardown run at session end for a paused run skips such a step. A credential written into a script or into `args` as a literal stays in that `scenario-run`'s own record (and in the saved scenario file) — save the reference instead.
 
 ### The `assert` binding (script and cached llm-action steps)
 
@@ -250,8 +250,8 @@ Run a saved scenario by name. Steps run in order; script steps run inside the sa
 # CLI (direct subcommand)
 ironbee-browser-devtools-cli default scenario-run --name login-flow
 
-# Custom timeout
-ironbee-browser-devtools-cli default scenario-run --name login-flow --timeout-ms 60000
+# Custom timeout (raise the CLI's --timeout above it)
+ironbee-browser-devtools-cli --timeout 70000 default scenario-run --name login-flow --timeout-ms 60000
 
 # Parameterize with an `args` object the scenario reads via the `args` binding
 ironbee-browser-devtools-cli default scenario-run --name login-flow --args '{"email":"user@example.com"}'
@@ -274,7 +274,7 @@ ironbee-browser-devtools-cli default scenario-run --name checkout-smoke --refres
 | `--name` | string | Yes | - | Scenario to run. Resolved project-first, then global. |
 | `--args` | object | No | `{}` | JSON parameterization exposed to script steps as the `args` binding. When the scenario declares `params`, it is validated against them (defaults applied, required enforced, declared types shallow-checked); otherwise passed through opaquely. **Latched at fresh-run start — ignored on resume.** |
 | `--param` | array | No | - | CLI ergonomics: **repeatable** `key=value` pairs. Each value is coerced to the matching declared param's `type` and merged over `args` (`param` overrides `args` per key). `--param origin=JFK --param count=3`. A malformed pair (no `=`) or a coercion failure rejects the run before any step. |
-| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the whole run, in ms. |
+| `--timeout-ms` | number | No | `30000` | Wall-clock timeout for the whole run, in ms. The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
 | `--resume` | boolean | No | `false` | Continue this scenario's paused run **in this session**, from the pending step. Switch only — pass the flag to send `true`. |
 | `--resume-output` | any | No | - | The completed `llm-action`'s output. JSON-parsed with a raw-string fallback: a plain object (or a JSON-object string) is shallow-merged into `ctx`; anything else lands at `ctx._resume`. |
 | `--cache` | object | No | - | JSON: freeze the just-resolved `llm-action`'s realization — `{"script":"…","resolvedCommit":"…","coveredPaths":["src/x.ts"],"resolvedAt":"…"}`. Only `script` is required. |
@@ -389,7 +389,7 @@ ironbee-browser-devtools-cli default flush [--timeout-ms <ms>]
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `--timeout-ms` | number | No | `30000` | Max total time to wait before giving up (0-600000). |
+| `--timeout-ms` | number | No | `30000` | Max total time to wait before giving up (0-600000). The CLI stops waiting after its global `--timeout` (default `30000`, `0` = no limit): raise that above a longer `--timeout-ms`. |
 
 Returns `{ waited, durationMs, timedOut }`: how many background tasks were in flight, the time actually spent waiting, and whether the timeout hit while work was still pending.
 

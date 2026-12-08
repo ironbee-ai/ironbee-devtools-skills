@@ -29,7 +29,7 @@ ironbee-browser-devtools-cli o11y set-trace-context --trace-id "abc123def456..."
 
 # Read the spans back from the IronBee platform
 ironbee-browser-devtools-cli --json o11y get-trace --wait-ms 10000
-ironbee-browser-devtools-cli --json o11y get-session-traces --status error
+ironbee-browser-devtools-cli --json o11y get-session-traces --session-id 8a1f… --status error
 ```
 
 ### Console Monitoring
@@ -133,17 +133,17 @@ ironbee-browser-devtools-cli --session-id trace-session navigation go-to --url "
 ironbee-browser-devtools-cli --session-id trace-session --json o11y get-trace --wait-ms 10000
 
 # Narrow to what failed, with span attributes
-ironbee-browser-devtools-cli --json o11y get-trace --status error --detail attributes
+ironbee-browser-devtools-cli --session-id trace-session --json o11y get-trace --status error --detail attributes
 
-# Slow spans of one service only
-ironbee-backend-devtools-cli --json o11y get-trace --service-name payments --min-duration-ms 250
+# Slow spans of one service only (no pin in this session: name the trace)
+ironbee-backend-devtools-cli --json o11y get-trace --trace-id 4bf92f3577b34da6a3ce929d0e0e4736 --service-name payments --min-duration-ms 250
 
 # Everything recorded under one IronBee session (the id is implicit only when an
 # orchestrator injects _metadata; pass it explicitly from a plain CLI)
 ironbee-backend-devtools-cli --json o11y get-session-traces --session-id 8a1f…
 
 # The log records of the same trace: errors only, or by text
-ironbee-browser-devtools-cli --json o11y get-trace-logs --min-severity-number 17 --wait-ms 10000
+ironbee-browser-devtools-cli --session-id trace-session --json o11y get-trace-logs --min-severity-number 17 --wait-ms 10000
 ironbee-backend-devtools-cli --json o11y get-session-logs --session-id 8a1f… --body-contains "timeout"
 ```
 

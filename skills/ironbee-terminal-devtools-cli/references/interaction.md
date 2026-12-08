@@ -1,6 +1,6 @@
 # Interaction Domain
 
-Send input to a pane: named keystrokes / key combos via `send-keys`, or raw literal text via `send-text`. After sending, read output with `content capture` or block with `sync wait-for`. The `--keys` array is a single JSON-valued flag — do NOT split it.
+Send input to a pane: named keystrokes / key combos via `send-keys`, or raw literal text via `send-text`. After sending, read output with `content capture` or block with `sync wait-for`. `--keys` is a variadic array: list the tokens one after another (`--keys "ls -la" Enter`). A JSON array (`--keys '["ls -la","Enter"]'`) arrives as one token and is typed as literal text.
 
 ## interaction send-keys
 
@@ -11,18 +11,18 @@ Send keystrokes to a pane. Each item in `--keys` is either literal text or a nam
 - Meta / Alt combos: `M-x`, ...
 - Anything else is sent as literal text.
 
-To type a command and run it: `["ls -la","Enter"]`. Set `--literal` to send every item verbatim with no key-name lookup (e.g. to type text that happens to equal a key name).
+To type a command and run it: `--keys "ls -la" Enter`. Set `--literal` to send every item verbatim with no key-name lookup (e.g. to type text that happens to equal a key name).
 
 ```bash
-ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys '["ls -la","Enter"]'
-ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys '["C-c"]'
-ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys '["Up","Enter","Down"]' --literal
+ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys "ls -la" Enter
+ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys C-c
+ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys Up Enter Down --literal
 ```
 
 | Argument | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
 | `--pane-id` | string | Yes | — | Target pane. |
-| `--keys` | array | Yes | — | JSON array of ordered key tokens / literal strings to send (min 1). |
+| `--keys` | array | Yes | — | Ordered key tokens / literal strings to send (min 1), variadic: `--keys "ls -la" Enter`. |
 | `--literal` | boolean | No | `false` | Send every token verbatim (no key-name translation). Switch only — no `--no-literal`. |
 
 Returns `paneId`, `sent` (number of key tokens sent).

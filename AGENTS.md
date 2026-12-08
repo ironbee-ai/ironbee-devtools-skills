@@ -208,7 +208,7 @@ Use relative paths and the folder names exactly: `[../ironbee-backend-devtools-c
 Every CLI example in a `SKILL.md` or a `references/*.md` file must use:
 - the correct binary name (no legacy `browser-devtools-cli` / `node-devtools-cli` / `python-devtools-cli` / `backend-devtools-cli` / `android-devtools-cli` / `terminal-devtools-cli` / `browser-devtools-mcp`)
 - only flags that exist on the tool — verified against `skills/CHECK_PLAN.md` §1–§7
-- single JSON-valued flags for object/record params — `--limit '{"count":10}'`, NOT `--limit-count 10`; array params are variadic (repeated tokens like `--param a=1 --param b=2`), and arrays-of-objects are declare-via-MCP (see the `inputSchema()` bullet above). Note: some existing ref tables (e.g. terminal `--args` / `--keys`) still show the single-JSON array form (`--keys '[...]'`) as a known simplification — the authoritative behavior is variadic; the scenario flags are documented correctly. Don't propagate the JSON-array form to new tables.
+- single JSON-valued flags for object/record params — `--limit '{"count":10}'`, NOT `--limit-count 10`; array params are variadic (repeated tokens like `--param a=1 --param b=2`), and arrays-of-objects are declare-via-MCP (see the `inputSchema()` bullet above). The terminal `--args` / `--keys` follow this too (`--keys "ls -la" Enter`, `--args -l`): never write the JSON-array form (`--keys '[...]'`) for an array flag, since it arrives as one raw token.
 - boolean flags as the flag alone (`--full-page`, not `--full-page true`)
 
 The forbidden patterns list is canonical: `skills/CHECK_PLAN.md` §8.

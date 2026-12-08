@@ -36,8 +36,8 @@ ironbee-terminal-devtools-cli pty stop --pane-id <id>
 
 ### Send input (tmux key syntax)
 ```bash
-ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys '["ls -la","Enter"]'
-ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys '["C-c"]'
+ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys "ls -la" Enter
+ironbee-terminal-devtools-cli interaction send-keys --pane-id <id> --keys C-c
 ironbee-terminal-devtools-cli interaction send-text --pane-id <id> --text "SELECT 1;"
 ```
 
@@ -76,15 +76,15 @@ ironbee-terminal-devtools-cli --json pty run --command "npm test"
 ```bash
 SESSION="--session-id psql"
 
-PANE=$(ironbee-terminal-devtools-cli $SESSION --json pty start --command psql --args '["-U","app","appdb"]' | jq -r '.paneId')
+PANE=$(ironbee-terminal-devtools-cli $SESSION --json pty start --command psql --args -U app appdb | jq -r '.paneId')
 
 # Wait for the psql prompt, run a query, wait for the next prompt, read the result
 ironbee-terminal-devtools-cli $SESSION --json sync wait-for --pane-id "$PANE" --pattern 'appdb=#'
-ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys '["SELECT count(*) FROM users;","Enter"]'
+ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys "SELECT count(*) FROM users;" Enter
 CUR=$(ironbee-terminal-devtools-cli $SESSION --json sync wait-for --pane-id "$PANE" --pattern 'appdb=#' | jq -r '.cursor')
 ironbee-terminal-devtools-cli $SESSION --json content capture --pane-id "$PANE" --strip-ansi
 
-ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys '["\\q","Enter"]'
+ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys '\q' Enter
 ironbee-terminal-devtools-cli $SESSION pty stop --pane-id "$PANE"
 ```
 
@@ -99,7 +99,7 @@ ironbee-terminal-devtools-cli $SESSION --json sync wait-for-idle --pane-id "$PAN
 ironbee-terminal-devtools-cli $SESSION --json content capture --pane-id "$PANE" --mode screen
 
 # Quit
-ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys '["q"]'
+ironbee-terminal-devtools-cli $SESSION interaction send-keys --pane-id "$PANE" --keys q
 ironbee-terminal-devtools-cli $SESSION pty stop --pane-id "$PANE"
 ```
 

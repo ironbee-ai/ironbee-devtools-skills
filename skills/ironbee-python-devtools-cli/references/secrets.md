@@ -55,7 +55,7 @@ Write `{{secret:NAME.FIELD}}` exactly as `secrets list` gives it into the input 
 - **Refused loudly.** A reference written into a tool that is no sink, used against an origin outside `boundOrigins`, a misspelled one (`{{ secret:…}}`, `{{SECRET:…}}`), or written when the run has no secrets is an error, never typed as literal text. Fix the call instead of retrying it.
 - **`login-credentials`.** The identifier field (`username`, `user`, `email`, `login`, `identifier`, `account`) may go into any input. Every other field is the password half: it is typed into an `<input type="password">` only, and the binding is checked against the document of the frame the field is in.
 - **`headers` secrets** are never written by the agent: the platform applies them to the run's own requests to their bound hosts (and puts a `cookie` field into the browser's cookie jar). A reference to one is refused.
-- **Carriers.** `run execute` code and `default scenario-add` / `scenario-update` / `scenario-run` arguments may contain references: they are resolved per inner `callTool` against that call's real destination.
+- **Carriers.** `run execute` code and `default scenario-add` / `scenario-update` / `scenario-run` arguments may contain references: they are resolved per inner `callTool` against that call's real destination. A scenario's `command` step may not carry one (a shell is not a sink): `scenario-run` fails before step 1 when one does.
 - **Output masking.** A seeded value that appears in any tool output, error or record reads as `[secret:NAME.FIELD]` (a `login-credentials` identifier is left readable, so "Signed in as demo@example.com" can be checked).
 
 ```bash
