@@ -8,7 +8,9 @@ Non-blocking debugging for Node.js backend processes. Connect first, then set pr
 
 ### Connect
 
-MCP parameters: `pid`, `processName`, `containerId`, `containerName`, `host`, `inspectorPort`, `wsUrl`.
+MCP parameters: `pid`, `processName`, `containerId`, `containerName`, `host`, `inspectorPort`, `wsUrl`, `timeoutMs`.
+
+`--timeout-ms` (1000-600000, default 10000) bounds the wait for inspector activation + connection — raise it for slow-starting targets. Calling `debug connect` while already connected to the **same** target reuses the connection (no error); a **different** target replaces it.
 
 ```bash
 # By PID
@@ -26,6 +28,9 @@ ironbee-node-devtools-cli debug connect --inspector-port 9229
 
 # Direct WebSocket URL
 ironbee-node-devtools-cli debug connect --ws-url "ws://127.0.0.1:9229/abc-123"
+
+# Slow-starting target: wait up to 60s for the inspector
+ironbee-node-devtools-cli debug connect --process-name "server.js" --timeout-ms 60000
 ```
 
 ### Disconnect
