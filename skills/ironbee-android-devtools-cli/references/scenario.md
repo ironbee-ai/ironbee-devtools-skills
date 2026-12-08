@@ -1,9 +1,10 @@
 # Scenario Tools
 
-Reusable, named test flows stored on disk and runnable by name. A scenario is either an ordered list of **steps** (`body.steps`) or a legacy single JS **script**; script steps share the same VM sandbox as the [`execute`](./execute.md) tool — `callTool(...)` is available (no `page` binding — that is browser-only), plus the scenario-only `ctx` and `assert` bindings. Scenarios are **platform-agnostic**: the **full scenario surface (all seven tools) is registered on all six platforms** (browser, node, python, backend, android, terminal) and available from any MCP client.
+Reusable, named test flows stored on disk and runnable by name. A scenario is either an ordered list of **steps** (`body.steps`) or a legacy single JS **script**; script steps share the same VM sandbox as the [`execute`](./execute.md) tool — `callTool(...)` is available (no `page` binding — that is browser-only), plus the scenario-only `ctx` and `assert` bindings. Scenarios are **platform-agnostic**: the **full scenario surface (all seven tools) is registered on all seven platforms** (browser, node, python, backend, android, ios, terminal) and available from any MCP client.
 
 - **CRUD** (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-recorded-actions`): each platform's `tools/index.ts` spreads the shared `tools/scenario`.
 - **`scenario-run`**: appended to every platform's CLI tools separately via `withSharedCliTools` (it carries a `ToolRegistry` so scripts can compose other scenarios).
+- **`flush`** (also in the `default` group): waits for the session's background work (collector events, artifact uploads, step events) to be sent — see [flush](#flush).
 
 ## Storage
 
@@ -30,7 +31,7 @@ ironbee-android-devtools-cli default <scenario-tool> [options]
 ironbee-android-devtools-cli default scenario-run --name login-flow
 ```
 
-The six **CRUD** subcommands (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-recorded-actions`) are registered on **every platform's CLI** (browser, node, python, backend, android, terminal), so the examples below work the same regardless of which `ironbee-*-devtools-cli` binary you call. Note that scenario *scripts* still run in each platform's own sandbox — the `page` binding is browser-only; on node/python/backend/android/terminal only `callTool` is available inside the script.
+The six **CRUD** subcommands (`scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-recorded-actions`) are registered on **every platform's CLI** (browser, node, python, backend, android, ios, terminal), so the examples below work the same regardless of which `ironbee-*-devtools-cli` binary you call. Note that scenario *scripts* still run in each platform's own sandbox — the `page` binding is browser-only; on node/python/backend/android/ios/terminal only `callTool` is available inside the script.
 
 From an MCP client, all seven tools are available directly under the flat names: `scenario-add`, `scenario-update`, `scenario-delete`, `scenario-list`, `scenario-search`, `scenario-recorded-actions`, `scenario-run`.
 
@@ -72,7 +73,7 @@ Kind-specific extras:
 
 | Guard | Value | Meaning |
 |-------|-------|---------|
-| `requiredPlatforms` | (declared) | Platforms the scenario needs (`browser` / `backend` / `node` / `python` / `android` / `terminal`). Checked **before any step, including setup**, so a scenario that cannot work on this server says so up front instead of failing mid-run with "tool not found". An included scenario's requirements are unioned in automatically. |
+| `requiredPlatforms` | (declared) | Platforms the scenario needs (`browser` / `backend` / `node` / `python` / `android` / `ios` / `terminal`). Checked **before any step, including setup**, so a scenario that cannot work on this server says so up front instead of failing mid-run with "tool not found". An included scenario's requirements are unioned in automatically. |
 | `formatVersion` | (declared) | Step-schema version, a forward-compat guard. A value beyond what the build supports is rejected on write; a too-new file on disk is read raw and never rewritten. |
 | `MAX_SCENARIO_STEPS` | 100 | Total flattened steps after include expansion. |
 | `MAX_INCLUDE_DEPTH` | 10 | Include-expansion depth (cycle / fan-out guard). |
@@ -80,6 +81,10 @@ Kind-specific extras:
 | recursion depth | 5 | Nested `callTool('scenario-run', …)` depth. |
 | `SCENARIO_PAUSE_TTL_MS` | 1800000 | How long a paused run is retained in memory. |
 | `MAX_PAUSED_RUNS_PER_CONTEXT` | 20 | Paused runs kept per session (LRU beyond it). |
+
+### Secrets in scenarios
+
+A scenario's steps, script and `args` may carry `{{secret:NAME.FIELD}}` references (see [secrets](./secrets.md)): `scenario-add` / `scenario-update` / `scenario-run` store and pass them as text, and each is resolved per nested tool call, against that call's real destination. A credential written into a script or into `args` as a literal stays in that `scenario-run`'s own record (and in the saved scenario file) — save the reference instead.
 
 ### The `assert` binding (script and cached llm-action steps)
 
@@ -281,7 +286,7 @@ There is **no `--scope` flag** on `scenario-run` — resolution is always projec
 
 ### Run response
 
-The response mirrors `execute` plus scenario fields: `scenarioName` (always), `params` (the resolved scenario's declared params, when any), `metadata` (the resolved scenario's opaque metadata, verbatim), `toolCalls` (the ordered nested `callTool` invocations of **this** response — `output` present only where `callTool(..., true)` was used; composite `scenario-run` calls expose the inner run under `children`), `logs`, an optional `result`, and on failure `error` / `failedTool`. An args/param validation failure returns the `params` + `metadata` shape with an `error` and no `toolCalls`, without running a step.
+The response mirrors `execute` plus scenario fields: `scenarioName` (always), `params` (the resolved scenario's declared params, when any), `metadata` (the resolved scenario's opaque metadata, verbatim), `toolCalls` (the ordered nested `callTool` invocations of **this** response — `output` present only where `callTool(..., true)` was used; composite `scenario-run` calls expose the inner run under `children`; `failed: true` marks a call that threw), `logs`, an optional `result`, and on failure `error` / `failedTool`. An args/param validation failure returns the `params` + `metadata` shape with an `error` and no `toolCalls`, without running a step.
 
 Step-based runs add:
 
@@ -296,7 +301,7 @@ Step-based runs add:
 | `pendingStep` | Present when `status: "paused"` — the step being waited on (see below). |
 | `groups` | Group labels (`phase`, `groupPath`, `description`) carried once instead of per descendant. |
 | `teardownErrors` | Why teardown steps failed, if any did — deliberately separate from `error`, since failed cleanup does not fail the scenario. |
-| `stepEvents` / `activeSteps` / `runId` | Step-timeline delta (`start`/`end` transitions since the last response), the absolute open-step stack, and the per-execution run id (stable across pauses/resumes). Top-level step runs only. |
+| `stepEvents` / `activeSteps` / `runId` | Step-timeline delta (`start`/`end` transitions since the last response), the absolute open-step stack, and the per-execution run id (stable across pauses/resumes). Each lifecycle phase's steps hang under a synthetic phase root step named `<setup>` / `<main>` / `<teardown>` — the only parentless steps of a run. Top-level step runs only. |
 | `recordings` | Screen-recording file paths, on the terminal response of a recorded run. Recording is switched on by the orchestrator via `_metadata.recordScenarioRun`, not by a CLI flag; it starts lazily on the first call into a recording-capable platform and spans the agent's `llm-action` work in between. |
 
 A step's `qualifiedId` is its reporting path — group and include levels joined, with lifecycle steps prefixed by their phase (`setup/boot/db-up`).
@@ -370,6 +375,22 @@ scenario-run { "name": "search-products", "args": { "query": "tea" } }    // →
 # Same run from the CLI with --param (count coerced to number 3):
 ironbee-android-devtools-cli default scenario-run --name search-products --param query=tea --param count=3
 ```
+
+---
+
+## flush
+
+Wait until this session's async background work — collector events, artifact uploads (screenshots, recordings), scenario step events — has settled. Call it before ending a run or handing off, so everything reported has actually been sent. An instant no-op when nothing is pending. Like the scenario tools it lives in the `default` group (MCP name `flush`) and is registered on every platform CLI.
+
+```bash
+ironbee-android-devtools-cli default flush [--timeout-ms <ms>]
+```
+
+| Argument | Type | Required | Default | Description |
+|----------|------|----------|---------|-------------|
+| `--timeout-ms` | number | No | `30000` | Max total time to wait before giving up (0-600000). |
+
+Returns `{ waited, durationMs, timedOut }`: how many background tasks were in flight, the time actually spent waiting, and whether the timeout hit while work was still pending.
 
 ---
 
